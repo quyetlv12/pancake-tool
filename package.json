@@ -1,0 +1,21 @@
+{
+  "name": "tool-get-qr-esim-rdm",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "nodemon index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "express": "^5.1.0",
+    "express-fileupload": "^1.5.2",
+    "nodemon": "^3.1.10",
+    "puppeteer": "^24.15.0",
+    "socket.io": "^4.8.1",
+    "xlsx": "^0.18.5"
+  }
+}

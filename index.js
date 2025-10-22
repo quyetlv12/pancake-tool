@@ -7,6 +7,13 @@ const http = require("http");
 const socketIo = require("socket.io");
 const fs = require("fs");
 const { default: step1 } = require("./steps/step1");
+const dotenv = require("dotenv");
+dotenv.config();
+
+
+console.log("EMAIL_ADMIN", process.env.EMAIL_ADMIN);
+console.log("URL_GET_REDEEM_CODE", process.env.URL_GET_REDEEM_CODE);
+
 
 // Khởi tạo Express app
 const app = express();
@@ -140,7 +147,7 @@ async function processFile(inputFile, outputFile, io) {
     for (let i = 1; i < data.length; i++) {
       const linkCellAddress = `E${i + 1}`;
       const cell = sheet[linkCellAddress];
-      const url = cell?.l?.Target;
+      const url = process.env.URL_GET_REDEEM_CODE;
 
       // Cập nhật tiến trình
       io.emit("progress", { total: data.length - 1, current: i });
@@ -156,33 +163,33 @@ async function processFile(inputFile, outputFile, io) {
       let capturedEsimUrl = "";
 
       // Lắng nghe request
-      const requestHandler = (req) => {
-        const reqUrl = req.url();
-        if (reqUrl.includes("carddata=LPA:")) {
-          const logMessage = `📦 URL eSIM Provisioning: ${reqUrl}`;
-          console.log(logMessage);
-          io.emit("log", { message: logMessage });
-          capturedEsimUrl = reqUrl;
-          data[i][2] = capturedEsimUrl;
-          // Update the Excel cell with the captured eSIM URL as a hyperlink
-          sheet[`C${i + 1}`] = {
-            f: `HYPERLINK("${capturedEsimUrl}", "${capturedEsimUrl}")`, // công thức Excel
-            t: "s",
-          };
-        }
-      };
+    //   const requestHandler = (req) => {
+    //     const reqUrl = req.url();
+    //     if (reqUrl.includes("carddata=LPA:")) {
+    //       const logMessage = `📦 URL eSIM Provisioning: ${reqUrl}`;
+    //       console.log(logMessage);
+    //       io.emit("log", { message: logMessage });
+    //       capturedEsimUrl = reqUrl;
+    //       data[i][2] = capturedEsimUrl;
+    //       // Update the Excel cell with the captured eSIM URL as a hyperlink
+    //       sheet[`C${i + 1}`] = {
+    //         f: `HYPERLINK("${capturedEsimUrl}", "${capturedEsimUrl}")`, // công thức Excel
+    //         t: "s",
+    //       };
+    //     }
+    //   };
 
-      page.on("request", requestHandler);
+    //   page.on("request", requestHandler);
 
       // Ghi đè window.open
-      await page.evaluateOnNewDocument(() => {
-        const originalOpen = window.open;
-        window.open = function (...args) {
-          console.log("📤 window.open gọi:", args[0]);
-          window.__lastOpenedUrl = args[0];
-          return originalOpen.apply(this, args);
-        };
-      });
+    //   await page.evaluateOnNewDocument(() => {
+    //     const originalOpen = window.open;
+    //     window.open = function (...args) {
+    //       console.log("📤 window.open gọi:", args[0]);
+    //       window.__lastOpenedUrl = args[0];
+    //       return originalOpen.apply(this, args);
+    //     };
+    //   });
 
       try {
         const logMessage = `🔗 Truy cập: ${url}`;
@@ -197,6 +204,9 @@ async function processFile(inputFile, outputFile, io) {
         await step1();
 
 
+
+
+
         
 
        
@@ -208,12 +218,12 @@ async function processFile(inputFile, outputFile, io) {
       }
 
       // Xóa event listener để tránh trùng lặp
-      page.off("request", requestHandler);
+    //   page.off("request", requestHandler);
 
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
 
-    await browser.close();
+    // await browser.close();
     io.emit("log", { message: "Đã đóng trình duyệt" });
 
     const newSheet = XLSX.utils.aoa_to_sheet(data);

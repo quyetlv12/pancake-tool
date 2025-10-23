@@ -19,7 +19,7 @@ console.log("URL_GET_REDEEM_CODE", process.env.URL_GET_REDEEM_CODE);
 const app = express();
 const server = http.createServer(app);
 const io = socketIo(server);
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 
 // Middleware
 app.use(express.json());  
@@ -201,7 +201,7 @@ async function processFile(inputFile, outputFile, io) {
         await page.waitForSelector("button", { timeout: 3000 });
 
 
-        await step1();
+        await step1(page);
 
 
 

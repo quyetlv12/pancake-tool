@@ -4,7 +4,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon index.js"
+    "start": "nodemon index.js",
+    "ocr": "node scripts/read-captcha.js"
   },
   "keywords": [],
   "author": "",
@@ -14,9 +15,12 @@
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "express-fileupload": "^1.5.2",
+    "jimp": "^1.6.0",
     "nodemon": "^3.1.10",
     "puppeteer": "^24.15.0",
+    "sharp": "^0.34.4",
     "socket.io": "^4.8.1",
+    "tesseract.js": "^6.0.1",
     "xlsx": "^0.18.5"
   }
 }

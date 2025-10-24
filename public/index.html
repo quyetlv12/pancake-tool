@@ -181,13 +181,60 @@
 <body>
   <div class="main-container">
     <h1 class="mb-5 text-center">
-      <i class="bi bi-qr-code-scan"></i> Tool Get eSIM
+      <i class="bi bi-qr-code-scan"></i> Amazon Tool
     </h1>
 
-    <!-- Step 1 -->
+    <!-- Step 1: Tìm port MultiLogin -->
+    <div class="card mb-4 fade-in">
+      <div class="card-header bg-dark text-white">
+        <span class="step-badge">Bước 1</span>
+        <span>Tìm port MultiLogin</span>
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <button id="discoverMultiLoginBtn" class="btn btn-dark mb-3">
+            <i class="bi bi-search"></i> Tìm port MultiLogin
+          </button>
+          <div id="portStatus"></div>
+          <div id="portInfo" class="alert alert-info" style="display: none;">
+            <i class="bi bi-info-circle"></i> Port MultiLogin: <strong id="multiLoginPort">Chưa tìm thấy</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: Chọn Profile MultiLogin -->
     <div class="card mb-4 fade-in">
       <div class="card-header bg-primary text-white">
-        <span class="step-badge">Bước 1</span>
+        <span class="step-badge">Bước 2</span>
+        <span>Chọn Profile MultiLogin</span>
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <button id="loadProfilesBtn" class="btn btn-primary mb-3">
+            <i class="bi bi-arrow-repeat"></i> Tải danh sách profile
+          </button>
+          <div id="profileStatus"></div>
+          <div id="profilesContainer" style="display: none;">
+            <label class="form-label">
+              <i class="bi bi-person-badge"></i> Chọn profile MultiLogin
+            </label>
+            <div id="profileRadioContainer" class="mb-3"></div>
+            <div class="alert alert-info">
+              <i class="bi bi-info-circle"></i> Đã chọn profile: <strong id="selectedProfileName">Chưa chọn</strong>
+            </div>
+            <button id="openBrowserBtn" class="btn btn-success mt-2" style="display: none;">
+              <i class="bi bi-browser-chrome"></i> Mở trình duyệt
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="card mb-4 fade-in">
+      <div class="card-header bg-info text-white">
+        <span class="step-badge">Bước 3</span>
         <span>Chọn file Excel</span>
       </div>
       <div class="card-body">
@@ -198,7 +245,7 @@
             </label>
             <input class="form-control" type="file" id="fileInput" accept=".xlsx" required>
           </div>
-          <button type="submit" class="btn btn-primary" id="uploadBtn">
+          <button type="submit" class="btn btn-info" id="uploadBtn">
             <i class="bi bi-cloud-upload"></i> Tải lên
           </button>
         </form>
@@ -206,10 +253,10 @@
       </div>
     </div>
 
-    <!-- Step 2 -->
+    <!-- Step 4 -->
     <div class="card mb-4 fade-in" id="processCard" style="display: none;">
       <div class="card-header bg-success text-white">
-        <span class="step-badge">Bước 2</span>
+        <span class="step-badge">Bước 4</span>
         <span>Xử lý file</span>
       </div>
       <div class="card-body">
@@ -224,10 +271,10 @@
       </div>
     </div>
 
-    <!-- Step 3 -->
+    <!-- Step 5 -->
     <div class="card fade-in" id="resultCard" style="display: none;">
       <div class="card-header bg-info text-white">
-        <span class="step-badge">Bước 3</span>
+        <span class="step-badge">Bước 5</span>
         <span>Tải kết quả</span>
       </div>
       <div class="card-body text-center">
@@ -250,7 +297,19 @@
       const socket = io();
       let uploadedFilename = '';
       let outputFilename = '';
+      let selectedProfileId = '';
+      let selectedProfileName = '';
+      let multiLoginPort = '';
 
+      const discoverMultiLoginBtn = document.getElementById('discoverMultiLoginBtn');
+      const portStatus = document.getElementById('portStatus');
+      const portInfo = document.getElementById('portInfo');
+      const multiLoginPortEl = document.getElementById('multiLoginPort');
+      const loadProfilesBtn = document.getElementById('loadProfilesBtn');
+      const profileStatus = document.getElementById('profileStatus');
+      const profilesContainer = document.getElementById('profilesContainer');
+      const profileSelect = document.getElementById('profileSelect');
+      const selectedProfileNameEl = document.getElementById('selectedProfileName');
       const uploadForm = document.getElementById('uploadForm');
       const uploadStatus = document.getElementById('uploadStatus');
       const processCard = document.getElementById('processCard');
@@ -261,8 +320,211 @@
       const resultCard = document.getElementById('resultCard');
       const downloadBtn = document.getElementById('downloadBtn');
 
+      // Xử lý sự kiện tìm port MultiLogin
+      discoverMultiLoginBtn.addEventListener('click', function() {
+        portStatus.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle"></i> Đang tìm port MultiLogin...</div>';
+        discoverMultiLoginBtn.disabled = true;
+        
+        fetch('/api/discover-multilogin')
+          .then(res => res.json())
+          .then(data => {
+            if (data.success && data.port) {
+              multiLoginPort = data.port;
+              multiLoginPortEl.textContent = data.port;
+              portStatus.innerHTML = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Đã tìm thấy port MultiLogin</div>';
+              portInfo.style.display = 'block';
+            } else {
+              portStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Không tìm thấy port MultiLogin</div>';
+            }
+            discoverMultiLoginBtn.disabled = false;
+          })
+          .catch(err => {
+            portStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Lỗi: ' + err.message + '</div>';
+            discoverMultiLoginBtn.disabled = false;
+          });
+      });
+      
+      // Xử lý sự kiện tải danh sách profile
+      loadProfilesBtn.addEventListener('click', function() {
+        profileStatus.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle"></i> Đang tải danh sách profile...</div>';
+        loadProfilesBtn.disabled = true;
+        
+        // Sử dụng port đã tìm thấy nếu có
+        let apiUrl = '/api/profiles';
+        if (multiLoginPort) {
+          apiUrl += `?port=${multiLoginPort}`;
+        }
+        
+        fetch(apiUrl)
+          .then(res => res.json())
+          .then(data => {
+            if (data.success && data.profiles && data.profiles.length > 0) {
+              // Hiển thị danh sách profile dạng radio button
+              const profileRadioContainer = document.getElementById('profileRadioContainer');
+              profileRadioContainer.innerHTML = '';
+              
+              // Thêm các profile vào danh sách radio button
+              data.profiles.forEach(profile => {
+                const radioDiv = document.createElement('div');
+                radioDiv.className = 'form-check mb-2';
+                
+                const radioInput = document.createElement('input');
+                radioInput.className = 'form-check-input';
+                radioInput.type = 'radio';
+                radioInput.name = 'profileRadio';
+                radioInput.id = `profile-${profile.uuid}`;
+                radioInput.value = profile.uuid;
+                
+                const radioLabel = document.createElement('label');
+                radioLabel.className = 'form-check-label';
+                radioLabel.htmlFor = `profile-${profile.uuid}`;
+                radioLabel.textContent = profile.name || profile.uuid;
+                
+                radioDiv.appendChild(radioInput);
+                radioDiv.appendChild(radioLabel);
+                profileRadioContainer.appendChild(radioDiv);
+                
+                // Thêm sự kiện khi chọn radio button
+                radioInput.addEventListener('change', function() {
+                  if (this.checked) {
+                    selectedProfileId = profile.uuid;
+                    selectedProfileName = profile.name || profile.uuid;
+                    selectedProfileNameEl.textContent = selectedProfileName;
+                    document.getElementById('openBrowserBtn').style.display = 'block';
+                  }
+                });
+              });
+              
+              profileStatus.innerHTML = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Đã tải ' + data.profiles.length + ' profile</div>';
+              profilesContainer.style.display = 'block';
+            } else {
+              profileStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Không tìm thấy profile nào</div>';
+            }
+            loadProfilesBtn.disabled = false;
+          })
+          .catch(err => {
+            profileStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Lỗi: ' + err.message + '</div>';
+            loadProfilesBtn.disabled = false;
+          });
+      });
+      
+      // Tạo phần hiển thị kết quả Puppeteer nếu chưa có
+      if (!document.getElementById('puppeteerDemoResult')) {
+        const mainContainer = document.querySelector('.main-container');
+        const puppeteerResultDiv = document.createElement('div');
+        puppeteerResultDiv.id = 'puppeteerDemoResult';
+        puppeteerResultDiv.className = 'card mb-4 fade-in';
+        puppeteerResultDiv.style.display = 'none';
+        puppeteerResultDiv.innerHTML = `
+          <div class="card-header bg-success text-white">
+            <span class="step-badge">Demo</span>
+            <span>Kết quả thao tác tự động với Puppeteer</span>
+          </div>
+          <div class="card-body">
+            <!-- Nội dung sẽ được cập nhật bằng JavaScript -->
+          </div>
+        `;
+        
+        // Chèn vào trước phần Step 3
+        const step3Card = document.querySelector('.card.mb-4.fade-in:nth-child(3)');
+        if (step3Card) {
+          mainContainer.insertBefore(puppeteerResultDiv, step3Card);
+        } else {
+          mainContainer.appendChild(puppeteerResultDiv);
+        }
+      }
+      
+      // Xử lý sự kiện mở trình duyệt
+      const openBrowserBtn = document.getElementById('openBrowserBtn');
+      openBrowserBtn.addEventListener('click', function() {
+        if (!selectedProfileId) {
+          alert('Vui lòng chọn profile trước khi mở trình duyệt');
+          return;
+        }
+        
+        this.disabled = true;
+        this.innerHTML = '<i class="bi bi-hourglass-split"></i> Đang mở trình duyệt...';
+        
+        // Gọi API để mở trình duyệt
+        const url = `/api/open-browser/${selectedProfileId}${multiLoginPort ? `?port=${multiLoginPort}` : ''}`;
+        fetch(url)
+          .then(res => res.json())
+          .then(data => {
+            if (data.success) {
+              this.innerHTML = '<i class="bi bi-check-circle"></i> Đã mở trình duyệt';
+              
+              // Hiển thị kết quả demo Puppeteer nếu có
+              if (data.demoResult && data.demoResult.success) {
+                const demoResultContainer = document.getElementById('puppeteerDemoResult');
+                demoResultContainer.style.display = 'block';
+                
+                // Hiển thị các bước đã thực hiện
+                let stepsHtml = '<h5>Các bước đã thực hiện:</h5><ul class="list-group list-group-flush mb-3">';
+                data.demoResult.steps.forEach(step => {
+                  stepsHtml += `<li class="list-group-item"><i class="bi bi-check-circle-fill text-success me-2"></i>${step}</li>`;
+                });
+                stepsHtml += '</ul>';
+                
+                // Hiển thị ảnh chụp màn hình
+                let screenshotHtml = '';
+                if (data.demoResult.screenshot) {
+                  screenshotHtml = `
+                    <div class="card mt-3">
+                      <div class="card-header bg-light">
+                        <i class="bi bi-camera-fill me-2"></i>Ảnh chụp màn hình
+                      </div>
+                      <div class="card-body text-center">
+                        <img src="data:image/png;base64,${data.demoResult.screenshot}" class="img-fluid border rounded" alt="Screenshot">
+                      </div>
+                    </div>
+                  `;
+                }
+                
+                demoResultContainer.querySelector('.card-body').innerHTML = `
+                  <div class="alert alert-success">
+                    <h4><i class="bi bi-robot me-2"></i>Demo tự động đã hoàn thành</h4>
+                    <p>Puppeteer đã thực hiện thành công các thao tác tự động trên trình duyệt MultiLogin.</p>
+                  </div>
+                  ${stepsHtml}
+                  ${screenshotHtml}
+                `;
+              } else if (data.puppeteerError) {
+                // Hiển thị lỗi nếu có
+                const demoResultContainer = document.getElementById('puppeteerDemoResult');
+                demoResultContainer.style.display = 'block';
+                demoResultContainer.querySelector('.card-body').innerHTML = `
+                  <div class="alert alert-warning">
+                    <h4><i class="bi bi-exclamation-triangle me-2"></i>Không thể thực hiện demo tự động</h4>
+                    <p>Lỗi: ${data.puppeteerError}</p>
+                  </div>
+                `;
+              }
+              
+              setTimeout(() => {
+                this.disabled = false;
+                this.innerHTML = '<i class="bi bi-browser-chrome"></i> Mở trình duyệt';
+              }, 3000);
+            } else {
+              throw new Error(data.error || 'Không thể mở trình duyệt');
+            }
+          })
+          .catch(err => {
+            console.error('Lỗi khi mở trình duyệt:', err);
+            this.disabled = false;
+            this.innerHTML = '<i class="bi bi-browser-chrome"></i> Mở trình duyệt';
+            alert(`Lỗi khi mở trình duyệt: ${err.message}`);
+          });
+      });
+
       uploadForm.addEventListener('submit', function (e) {
         e.preventDefault();
+        
+        // Kiểm tra xem đã chọn profile chưa
+        if (!selectedProfileId) {
+          uploadStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> Vui lòng chọn profile MultiLogin trước</div>';
+          return;
+        }
+        
         const fileInput = document.getElementById('fileInput');
         const file = fileInput.files[0];
         if (!file) {
@@ -299,6 +561,10 @@
 
       processBtn.addEventListener('click', function () {
         if (!uploadedFilename) return;
+        if (!selectedProfileId) {
+          addLogEntry('Vui lòng chọn profile MultiLogin trước khi xử lý', 'error');
+          return;
+        }
         processBtn.disabled = true;
         logContainer.innerHTML = '';
         progressBar.style.width = '0%';
@@ -307,7 +573,12 @@
         fetch('/process', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: uploadedFilename })
+          body: JSON.stringify({ 
+            filename: uploadedFilename,
+            profileId: selectedProfileId,
+            profileName: selectedProfileName,
+            port: multiLoginPort // Thêm port đã tìm thấy
+          })
         })
           .then(res => res.json())
           .then(data => {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tool Get eSIM</title>
+  <title>AMAZON TOOL</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
   <!-- Google Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -192,12 +192,26 @@
       </div>
       <div class="card-body">
         <div class="mb-3">
-          <button id="discoverMultiLoginBtn" class="btn btn-dark mb-3">
-            <i class="bi bi-search"></i> Tìm port MultiLogin
-          </button>
+          <label for="manualPortInput" class="form-label"><i class="bi bi-plug"></i> Nhập port MultiLogin (tùy chọn)</label>
+          <div class="input-group mb-2">
+            <input type="number" class="form-control" id="manualPortInput" placeholder="35000" min="1" max="65535">
+            <!-- <button id="setPortBtn" class="btn btn-outline-dark"><i class="bi bi-check2"></i> Xác nhận port</button> -->
+          </div>
+        
           <div id="portStatus"></div>
           <div id="portInfo" class="alert alert-info" style="display: none;">
             <i class="bi bi-info-circle"></i> Port MultiLogin: <strong id="multiLoginPort">Chưa tìm thấy</strong>
+          </div>
+        </div>
+        <!-- Thêm: Nhập API Key MultiLogin -->
+        <div class="mb-3">
+          <label for="apiKeyInput" class="form-label"><i class="bi bi-key-fill"></i> Nhập API Key MultiLogin (tùy chọn)</label>
+          <div class="input-group mb-2">
+            <input type="text" class="form-control" id="apiKeyInput" placeholder="dán API key của bạn ở đây">
+            <!-- <button id="setApiKeyBtn" class="btn btn-outline-dark"><i class="bi bi-check2"></i> Xác nhận API Key</button> -->
+          </div>
+          <div id="apiKeyInfo" class="alert alert-warning" style="display: none;">
+            <i class="bi bi-shield-lock"></i> API Key đã đặt: <strong id="multiLoginApiKeyDisplay"></strong>
           </div>
         </div>
       </div>
@@ -299,13 +313,66 @@
       let outputFilename = '';
       let selectedProfileId = '';
       let selectedProfileName = '';
-      let multiLoginPort = '';
+      let multiLoginPort = '28064';
+      let multiLoginApiKey = 'Akp-2rt94f_THBgfbkVQc3iHf7k6QRSGo41I9NHgb42sqE7-wQSy09mMTQ-MN3IYe0LGVRHQWPwjMJ3tCrhqTMOpXuf8y7nc9O3KKnzFjPmh4GoXt524VJ1UgM9Y8d7P4aAwDJIUwueC3Qt0XcikDgCYYwLASSwmLxz8TSFFPkhfZXE_0I-x6oGJQDq9c1v1r0yRv_4w3uPBmvl8Q-Ibpp68FMZ3Cqj2u0coNJOFpVE8J_esZ9741Y6NjftNd0wmu2qiwa0XcyH54HyVC139RyJX1FDFYQt2N12_W2pXSfzxjn-Dv98I2DaA0h4K6AgGcpTZtX8TEo25lESw_XZV43g9sF2QK66Qd1dUvgZ2OyNx_4xNEdWamThupVvNC1Yk-T-qpqGV_EOCMdkK3_6gTmvxT9fwjCLpBcWn07f8xcpQc8qNaM_TDm2LY6es0W98pO7rqxNejrC7ybjMGNtWJ0GWCy6i07IfiCC8m5ORZLLhp-ZNzTDBbXp__rP1spB3re209hOU3Vr-i6DycNuCz4IrhVQZ8SNoYQVLyq0pxv2kEn9yjgYsmpqpBWjFvvbRe0eJlWdJ_p8KB3png34wH6M6y3XWdRxWqpe7nI0b2wJHO6H-tp_jXIueXMQoU_PE2gEz1p8';
 
       const discoverMultiLoginBtn = document.getElementById('discoverMultiLoginBtn');
       const portStatus = document.getElementById('portStatus');
       const portInfo = document.getElementById('portInfo');
       const multiLoginPortEl = document.getElementById('multiLoginPort');
+      const manualPortInput = document.getElementById('manualPortInput');
+      const setPortBtn = document.getElementById('setPortBtn');
+      const apiKeyInput = document.getElementById('apiKeyInput');
+      const setApiKeyBtn = document.getElementById('setApiKeyBtn');
+      const apiKeyInfo = document.getElementById('apiKeyInfo');
+      const multiLoginApiKeyDisplay = document.getElementById('multiLoginApiKeyDisplay');
       const loadProfilesBtn = document.getElementById('loadProfilesBtn');
+
+      // Auto-save port when typing
+      manualPortInput.addEventListener('input', function() {
+        const val = manualPortInput.value.trim();
+        const portNum = Number(val);
+        if (!val) {
+          multiLoginPort = '';
+          multiLoginPortEl.textContent = 'Chưa tìm thấy';
+          portInfo.style.display = 'none';
+          portStatus.innerHTML = '';
+          try { localStorage.removeItem('multiLoginPort'); } catch(e){}
+          return;
+        }
+        if (Number.isNaN(portNum) || portNum < 1 || portNum > 65535) {
+          portStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Port không hợp lệ (1–65535)</div>';
+          return;
+        }
+        multiLoginPort = portNum;
+        multiLoginPortEl.textContent = String(portNum);
+        portInfo.style.display = 'block';
+        portStatus.innerHTML = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Đã lưu port MultiLogin</div>';
+        try { localStorage.setItem('multiLoginPort', String(portNum)); } catch(e){}
+      });
+      
+      // Auto-save API key when typing
+      apiKeyInput.addEventListener('input', function() {
+        const val = (apiKeyInput.value || '').trim();
+        if (!val) {
+          multiLoginApiKey = '';
+          apiKeyInfo.style.display = 'none';
+          multiLoginApiKeyDisplay.textContent = '';
+          try { localStorage.removeItem('multiLoginApiKey'); } catch(e){}
+          return;
+        }
+        multiLoginApiKey = val;
+        const masked = val.length <= 8 ? val : (val.slice(0,4) + '...' + val.slice(-4));
+        multiLoginApiKeyDisplay.textContent = masked;
+        apiKeyInfo.className = 'alert alert-warning';
+        apiKeyInfo.style.display = 'block';
+        try { localStorage.setItem('multiLoginApiKey', val); } catch(e){}
+      });
+
+      apiKeyInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') setApiKeyBtn.click();
+      });
+
       const profileStatus = document.getElementById('profileStatus');
       const profilesContainer = document.getElementById('profilesContainer');
       const profileSelect = document.getElementById('profileSelect');
@@ -321,31 +388,35 @@
       const downloadBtn = document.getElementById('downloadBtn');
 
       // Xử lý sự kiện tìm port MultiLogin
-      discoverMultiLoginBtn.addEventListener('click', function() {
-        portStatus.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle"></i> Đang tìm port MultiLogin...</div>';
-        discoverMultiLoginBtn.disabled = true;
-        
-        fetch('/api/discover-multilogin')
-          .then(res => res.json())
-          .then(data => {
-            if (data.success && data.port) {
-              multiLoginPort = data.port;
-              multiLoginPortEl.textContent = data.port;
-              portStatus.innerHTML = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Đã tìm thấy port MultiLogin</div>';
-              portInfo.style.display = 'block';
-            } else {
-              portStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Không tìm thấy port MultiLogin</div>';
-            }
-            discoverMultiLoginBtn.disabled = false;
-          })
-          .catch(err => {
-            portStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Lỗi: ' + err.message + '</div>';
-            discoverMultiLoginBtn.disabled = false;
-          });
-      });
+      if (discoverMultiLoginBtn) {
+        discoverMultiLoginBtn.addEventListener('click', function() {
+          portStatus.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle"></i> Đang tìm port MultiLogin...</div>';
+          discoverMultiLoginBtn.disabled = true;
+          
+          fetch('/api/discover-multilogin')
+            .then(res => res.json())
+            .then(data => {
+              if (data.success && data.port) {
+                multiLoginPort = data.port;
+                multiLoginPortEl.textContent = data.port;
+                portStatus.innerHTML = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Đã tìm thấy port MultiLogin</div>';
+                portInfo.style.display = 'block';
+                try { localStorage.setItem('multiLoginPort', String(data.port)); } catch(e){}
+              } else {
+                portStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Không tìm thấy port MultiLogin</div>';
+              }
+              discoverMultiLoginBtn.disabled = false;
+            })
+            .catch(err => {
+              portStatus.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Lỗi: ' + err.message + '</div>';
+              discoverMultiLoginBtn.disabled = false;
+            });
+        });
+      }
       
       // Xử lý sự kiện tải danh sách profile
       loadProfilesBtn.addEventListener('click', function() {
+        // removed debug alert
         profileStatus.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle"></i> Đang tải danh sách profile...</div>';
         loadProfilesBtn.disabled = true;
         
@@ -353,6 +424,9 @@
         let apiUrl = '/api/profiles';
         if (multiLoginPort) {
           apiUrl += `?port=${multiLoginPort}`;
+        }
+        if (multiLoginApiKey) {
+          apiUrl += multiLoginPort ? `&apiKey=${encodeURIComponent(multiLoginApiKey)}` : `?apiKey=${encodeURIComponent(multiLoginApiKey)}`;
         }
         
         fetch(apiUrl)
@@ -446,7 +520,7 @@
         this.innerHTML = '<i class="bi bi-hourglass-split"></i> Đang mở trình duyệt...';
         
         // Gọi API để mở trình duyệt
-        const url = `/api/open-browser/${selectedProfileId}${multiLoginPort ? `?port=${multiLoginPort}` : ''}`;
+        const url = `/api/open-browser/${selectedProfileId}${multiLoginPort ? `?port=${multiLoginPort}` : ''}` + (multiLoginPort ? (multiLoginApiKey ? `&apiKey=${encodeURIComponent(multiLoginApiKey)}` : '') : (multiLoginApiKey ? `?apiKey=${encodeURIComponent(multiLoginApiKey)}` : ''));
         fetch(url)
           .then(res => res.json())
           .then(data => {
@@ -508,12 +582,7 @@
               throw new Error(data.error || 'Không thể mở trình duyệt');
             }
           })
-          .catch(err => {
-            console.error('Lỗi khi mở trình duyệt:', err);
-            this.disabled = false;
-            this.innerHTML = '<i class="bi bi-browser-chrome"></i> Mở trình duyệt';
-            alert(`Lỗi khi mở trình duyệt: ${err.message}`);
-          });
+         
       });
 
       uploadForm.addEventListener('submit', function (e) {
@@ -577,7 +646,8 @@
             filename: uploadedFilename,
             profileId: selectedProfileId,
             profileName: selectedProfileName,
-            port: multiLoginPort // Thêm port đã tìm thấy
+            port: multiLoginPort,
+            apiKey: multiLoginApiKey
           })
         })
           .then(res => res.json())

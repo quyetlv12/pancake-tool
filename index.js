@@ -12,10 +12,8 @@ const dotenv = require("dotenv");
 const { default: axios } = require("axios");
 dotenv.config();
 
-
 console.log("EMAIL_ADMIN", process.env.EMAIL_ADMIN);
 console.log("URL_GET_REDEEM_CODE", process.env.URL_GET_REDEEM_CODE);
-
 
 // Khởi tạo Express app
 const app = express();
@@ -24,7 +22,7 @@ const io = socketIo(server);
 const PORT = process.env.PORT || 3001;
 
 // Middleware
-app.use(express.json());  
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(fileUpload());
 app.use(express.static(path.join(__dirname, "public")));
@@ -52,83 +50,80 @@ app.get("/", (req, res) => {
 // API lấy danh sách profile MultiLogin
 app.get("/api/profiles", async (req, res) => {
   try {
-    const { port } = req.query;
+    const { port, apiKey } = req.query;
     let baseUrl = process.env.MULTILOGIN_API_URL;
-
 
     baseUrl = `http://127.0.0.1:${port}`;
 
-    console.log("MULTILOGIN_API_KEY" , process.env.MULTILOGIN_API_KEY);
-    
+    const token =
+      apiKey ||
+      process.env.MULTILOGIN_API_TOKEN ||
+      process.env.MULTILOGIN_API_KEY ||
+      "";
 
-    const response = await axios.get(`${baseUrl}/clb/t/8bb16641-b0c1-30f8-a379-b3e82ce392f0/m/c10ff5b5-aa42-358f-ae48-91765e01b8f1/p?ts=1761295786` , {
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization" : `Bearer ${process.env.MULTILOGIN_API_TOKEN}`
+    const response = await axios.get(
+      `${baseUrl}/clb/t/8bb16641-b0c1-30f8-a379-b3e82ce392f0/m/c10ff5b5-aa42-358f-ae48-91765e01b8f1/p?ts=1761295786`,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       }
-    });
+    );
 
-    
-    const profiles =  response.data.value || [];
-    
+    const profiles = response.data.value || [];
 
     res.json({ success: true, profiles });
   } catch (error) {
     console.error("Lỗi khi lấy danh sách profile:", error.message);
-    res.status(500).json({ 
-      success: false, 
-      error: "Không thể lấy danh sách profile. Vui lòng kiểm tra kết nối MultiLogin." 
+    res.status(500).json({
+      success: false,
+      error:
+        "Không thể lấy danh sách profile. Vui lòng kiểm tra kết nối MultiLogin.",
     });
   }
 });
 
-// API để tìm port MultiLogin
+// API để tìm port MultiLogin (quét trực tiếp trên máy, không dùng file)
 app.get("/api/discover-multilogin", async (req, res) => {
   try {
-    const { execSync } = require('child_process');
-    const fs = require('fs');
-    const path = require('path');
-    
-    // Chạy script tìm port
-    console.log("Đang tìm port MultiLogin...");
-    execSync('node utils/discover-multilogin.js 30000 40000', { stdio: 'inherit' });
-    
-    // Đọc kết quả từ file
-    const matchesPath = path.join(__dirname, 'multilogin-matches.json');
-    if (fs.existsSync(matchesPath)) {
-      const matches = JSON.parse(fs.readFileSync(matchesPath, 'utf8'));
-      if (matches && matches.length > 0) {
-        // Lưu port vào file cấu hình
-        const port = matches[0].port;
-        console.log(`Đã tìm thấy port MultiLogin: ${port}`);
-        
-        // Cập nhật biến môi trường
-        process.env.MULTILOGIN_API_URL = `http://localhost:${port}`;
-        
-        return res.json({ 
-          success: true, 
-          port: port,
-          message: `Đã tìm thấy MultiLogin tại port ${port}`
-        });
-      }
+    const start = Number(req.query.start || 30000);
+    const end = Number(req.query.end || 50000);
+    console.log(`Đang quét cổng MultiLogin từ ${start} đến ${end}...`);
+
+    const matches = await findMultiLoginPorts(start, end);
+    if (!matches || matches.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: "Không tìm thấy MultiLogin trên máy.",
+      });
     }
-    
-    res.status(404).json({ 
-      success: false, 
-      error: "Không tìm thấy MultiLogin trên máy. Vui lòng kiểm tra lại." 
+
+    const port = matches[0].port;
+    process.env.MULTILOGIN_PORT = String(port);
+    process.env.MULTILOGIN_API_URL = `http://127.0.0.1:${port}`;
+    console.log(`Đã tìm thấy MultiLogin tại port ${port}`);
+
+    return res.json({
+      success: true,
+      port,
+      ports: matches.map((m) => m.port),
+      message: `Đã tìm thấy MultiLogin tại port ${port}`,
     });
   } catch (error) {
-    console.error("Lỗi khi tìm port MultiLogin:", error);
-    res.status(500).json({ 
-      success: false, 
-      error: "Lỗi khi tìm port MultiLogin: " + error.message 
+    console.error("Lỗi khi quét port MultiLogin:", error);
+    res.status(500).json({
+      success: false,
+      error: "Lỗi khi quét port MultiLogin: " + error.message,
     });
   }
 });
 
 // Import BrowserActions và PuppeteerActions
-const BrowserActions = require('./utils/actions');
-const PuppeteerActions = require('./utils/puppeteer-actions');
+const BrowserActions = require("./utils/actions");
+const PuppeteerActions = require("./utils/puppeteer-actions");
+// Import runtime port scanner for MultiLogin
+const { findMultiLoginPorts } = require("./utils/scan-multilogin");
 
 // Lưu trữ các phiên làm việc của trình duyệt
 app.locals.browserSessions = {};
@@ -137,102 +132,98 @@ app.locals.browserSessions = {};
 app.get("/api/open-browser/:profileId", async (req, res) => {
   try {
     const { profileId } = req.params;
-    const { port } = req.query;
-    
+    const { port, apiKey } = req.query;
+
     if (!profileId) {
-      return res.status(400).json({ 
-        success: false, 
-        error: "Thiếu thông tin profile ID" 
+      return res.status(400).json({
+        success: false,
+        error: "Thiếu thông tin profile ID",
       });
     }
-    
+
     // Xác định port MultiLogin
-    let multiLoginPort = process.env.MULTILOGIN_PORT;
+    let multiLoginPort = req.query.port || process.env.MULTILOGIN_PORT;
     
+
     if (!multiLoginPort) {
-      // Đọc từ file multilogin-matches.json nếu có
-      const matchesPath = path.join(__dirname, 'multilogin-matches.json');
-      
-      if (fs.existsSync(matchesPath)) {
-        const matches = JSON.parse(fs.readFileSync(matchesPath, 'utf8'));
-        if (matches && matches.length > 0) {
-          multiLoginPort = matches[0].port;
-        }
-      }
-      
-      // Nếu vẫn không có, sử dụng port mặc định
-      if (!multiLoginPort) {
-        multiLoginPort = 35000; // Port mặc định
+      const matches = await findMultiLoginPorts(30000, 50000);
+      if (matches && matches.length > 0) {
+        multiLoginPort = matches[0].port;
+        process.env.MULTILOGIN_PORT = String(multiLoginPort);
+        process.env.MULTILOGIN_API_URL = `http://127.0.0.1:${multiLoginPort}`;
+      } else {
+        throw new Error("Không tìm thấy MultiLogin đang chạy trên máy");
       }
     }
-    
+
     // Tạo timestamp
     const timestamp = Math.floor(Date.now() / 1000);
-    
+
     // Tạo URL để mở trình duyệt
     const openUrl = `http://127.0.0.1:${multiLoginPort}/session/open/${profileId}?ts=${timestamp}`;
 
+    const token =
+      apiKey ||
+      process.env.MULTILOGIN_API_TOKEN ||
+      process.env.MULTILOGIN_API_KEY ||
+      "";
+      
     // Gọi API để mở trình duyệt
-    const axios = require('axios');
+    const axios = require("axios");
     const response = await axios.get(openUrl, {
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${process.env.MULTILOGIN_API_TOKEN}`
-      }
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     });
-    
-    if (response.status === 200 && response.data) {
+
+    if (response.status === 200) {
       // Lấy sessionId từ response
       const sessionId = response.data.value;
+
+
+      console.log("sessionId" , sessionId);
       
+
       // Lưu thông tin phiên làm việc
       app.locals.browserSessions[profileId] = {
         sessionId,
         port: multiLoginPort,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       };
-      
+
       // Khởi tạo PuppeteerActions và kết nối với trình duyệt
-      const puppeteerActions = new PuppeteerActions(multiLoginPort, profileId);
+      const puppeteerActions = new PuppeteerActions(multiLoginPort, profileId, token);
+      // Kết nối với trình duyệt
+      await puppeteerActions.connectToBrowser(sessionId);
+
+
+      console.log("puppeteerActions" , puppeteerActions);
       
-      try {
-        // Kết nối với trình duyệt
-        await puppeteerActions.connectToBrowser(sessionId);
-        
-        // Thực hiện demo tự động
-        const demoResult = await puppeteerActions.runDemo();
-        
-        // Lưu puppeteerActions vào session
-        app.locals.browserSessions[profileId].puppeteerActions = puppeteerActions;
-        
-        return res.json({ 
-          success: true, 
-          message: "Đã mở trình duyệt MultiLogin thành công và thực hiện demo",
-          sessionId,
-          demoResult
-        });
-      } catch (puppeteerError) {
-        console.error("Lỗi khi thao tác với Puppeteer:", puppeteerError);
-        
-        // Vẫn trả về thành công vì trình duyệt đã mở, chỉ có Puppeteer bị lỗi
-        return res.json({ 
-          success: true, 
-          message: "Đã mở trình duyệt MultiLogin thành công nhưng không thể thực hiện demo",
-          sessionId,
-          puppeteerError: puppeteerError.message
-        });
-      }
+
+      // Thực hiện demo tự động
+      const demoResult = await puppeteerActions.runDemo();
+
+      // Lưu puppeteerActions vào session
+      app.locals.browserSessions[profileId].puppeteerActions = puppeteerActions;
+
+      return res.json({
+        success: true,
+        message: "Đã mở trình duyệt MultiLogin thành công và thực hiện demo",
+        sessionId,
+        demoResult,
+      });
     } else {
-      return res.status(response.status || 500).json({ 
-        success: false, 
-        error: "Không thể mở trình duyệt MultiLogin" 
+      return res.status(response.status || 500).json({
+        success: false,
+        error: "Không thể mở trình duyệt MultiLogin",
       });
     }
   } catch (error) {
     console.error("Lỗi khi mở trình duyệt MultiLogin:", error);
-    res.status(500).json({ 
-      success: false, 
-      error: "Lỗi khi mở trình duyệt MultiLogin: " + error.message 
+    res.status(500).json({
+      success: false,
+      error: "Lỗi khi mở trình duyệt MultiLogin: " + error.message,
     });
   }
 });
@@ -262,13 +253,15 @@ app.post("/upload", (req, res) => {
 
 // API để bắt đầu xử lý
 app.post("/process", async (req, res) => {
-  const { filename, profileId, profileName, port } = req.body;
+  const { filename, profileId, profileName, port, apiKey } = req.body;
   if (!filename) {
     return res.status(400).json({ error: "Thiếu tên file" });
   }
-  
+
   if (!profileId) {
-    return res.status(400).json({ error: "Thiếu thông tin profile MultiLogin" });
+    return res
+      .status(400)
+      .json({ error: "Thiếu thông tin profile MultiLogin" });
   }
 
   const inputFile = path.join(__dirname, "uploads", filename);
@@ -282,7 +275,7 @@ app.post("/process", async (req, res) => {
   });
 
   // Chạy quá trình xử lý với profile đã chọn và port nếu có
-  processFile(inputFile, outputFile, io, profileId, profileName, port);
+  processFile(inputFile, outputFile, io, profileId, profileName, port, apiKey);
 });
 
 // API để tải file kết quả
@@ -306,10 +299,18 @@ io.on("connection", (socket) => {
 });
 
 // Hàm xử lý file
-async function processFile(inputFile, outputFile, io, selectedProfileId, selectedProfileName, port) {
+async function processFile(
+  inputFile,
+  outputFile,
+  io,
+  selectedProfileId,
+  selectedProfileName,
+  port,
+  apiKey
+) {
   try {
-    console.log("inputFile" , inputFile);
-    
+    console.log("inputFile", inputFile);
+
     const workbook = XLSX.readFile(inputFile);
     const sheetName = workbook.SheetNames[0];
     const sheet = workbook.Sheets[sheetName];
@@ -319,25 +320,34 @@ async function processFile(inputFile, outputFile, io, selectedProfileId, selecte
     io.emit("progress", { total: data.length - 1, current: 0 });
 
     // Xác định URL API MultiLogin
-    let baseUrl = process.env.MULTILOGIN_API_URL || 'http://localhost:35000';
+    let baseUrl = process.env.MULTILOGIN_API_URL || "http://localhost:35000";
     if (port) {
       baseUrl = `http://localhost:${port}`;
-      io.emit("log", { message: `Sử dụng port MultiLogin đã tìm thấy: ${port}` });
+      io.emit("log", {
+        message: `Sử dụng port MultiLogin đã tìm thấy: ${port}`,
+      });
     }
 
+    const token =
+      apiKey ||
+      process.env.MULTILOGIN_API_KEY ||
+      process.env.MULTILOGIN_API_TOKEN ||
+      null;
     // Khởi tạo MultiLogin API
-    const multiLoginAPI = new MultiLoginAPI(
-      baseUrl,
-      process.env.MULTILOGIN_API_KEY
-    );
+    const multiLoginAPI = new MultiLoginAPI(baseUrl, token);
 
     // Sử dụng profile đã chọn
     const profileId = selectedProfileId;
-    io.emit("log", { message: `Đang sử dụng profile: ${selectedProfileName} (${profileId})` });
+    io.emit("log", {
+      message: `Đang sử dụng profile: ${selectedProfileName} (${profileId})`,
+    });
 
     // Kết nối với profile bằng Puppeteer
-    const { browser, page } = await multiLoginAPI.connectProfileWithPuppeteer(profileId, puppeteer);
-    
+    const { browser, page } = await multiLoginAPI.connectProfileWithPuppeteer(
+      profileId,
+      puppeteer
+    );
+
     io.emit("log", { message: "Đã kết nối thành công với MultiLogin browser" });
 
     // Cấu hình page
@@ -370,33 +380,33 @@ async function processFile(inputFile, outputFile, io, selectedProfileId, selecte
       let capturedEsimUrl = "";
 
       // Lắng nghe request
-    //   const requestHandler = (req) => {
-    //     const reqUrl = req.url();
-    //     if (reqUrl.includes("carddata=LPA:")) {
-    //       const logMessage = `📦 URL eSIM Provisioning: ${reqUrl}`;
-    //       console.log(logMessage);
-    //       io.emit("log", { message: logMessage });
-    //       capturedEsimUrl = reqUrl;
-    //       data[i][2] = capturedEsimUrl;
-    //       // Update the Excel cell with the captured eSIM URL as a hyperlink
-    //       sheet[`C${i + 1}`] = {
-    //         f: `HYPERLINK("${capturedEsimUrl}", "${capturedEsimUrl}")`, // công thức Excel
-    //         t: "s",
-    //       };
-    //     }
-    //   };
+      //   const requestHandler = (req) => {
+      //     const reqUrl = req.url();
+      //     if (reqUrl.includes("carddata=LPA:")) {
+      //       const logMessage = `📦 URL eSIM Provisioning: ${reqUrl}`;
+      //       console.log(logMessage);
+      //       io.emit("log", { message: logMessage });
+      //       capturedEsimUrl = reqUrl;
+      //       data[i][2] = capturedEsimUrl;
+      //       // Update the Excel cell with the captured eSIM URL as a hyperlink
+      //       sheet[`C${i + 1}`] = {
+      //         f: `HYPERLINK("${capturedEsimUrl}", "${capturedEsimUrl}")`, // công thức Excel
+      //         t: "s",
+      //       };
+      //     }
+      //   };
 
-    //   page.on("request", requestHandler);
+      //   page.on("request", requestHandler);
 
       // Ghi đè window.open
-    //   await page.evaluateOnNewDocument(() => {
-    //     const originalOpen = window.open;
-    //     window.open = function (...args) {
-    //       console.log("📤 window.open gọi:", args[0]);
-    //       window.__lastOpenedUrl = args[0];
-    //       return originalOpen.apply(this, args);
-    //     };
-    //   });
+      //   await page.evaluateOnNewDocument(() => {
+      //     const originalOpen = window.open;
+      //     window.open = function (...args) {
+      //       console.log("📤 window.open gọi:", args[0]);
+      //       window.__lastOpenedUrl = args[0];
+      //       return originalOpen.apply(this, args);
+      //     };
+      //   });
 
       try {
         const logMessage = `🔗 Truy cập: ${url}`;
@@ -407,16 +417,7 @@ async function processFile(inputFile, outputFile, io, selectedProfileId, selecte
 
         await page.waitForSelector("button", { timeout: 3000 });
 
-
         await step1(page);
-
-
-
-
-
-        
-
-       
       } catch (err) {
         const errorMessage = `❌ Lỗi tại dòng ${i + 1}: ${err.message}`;
         console.error(errorMessage);
@@ -425,19 +426,19 @@ async function processFile(inputFile, outputFile, io, selectedProfileId, selecte
       }
 
       // Xóa event listener để tránh trùng lặp
-    //   page.off("request", requestHandler);
+      //   page.off("request", requestHandler);
 
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
 
     // Đóng browser
     await browser.disconnect();
-    
+
     // Đóng profile MultiLogin
     if (profileId) {
       await multiLoginAPI.stopProfile(profileId);
     }
-    
+
     io.emit("log", { message: "Đã đóng trình duyệt và profile MultiLogin" });
 
     const newSheet = XLSX.utils.aoa_to_sheet(data);

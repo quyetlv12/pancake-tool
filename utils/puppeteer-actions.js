@@ -1,4 +1,5 @@
 const puppeteer = require("puppeteer-core");
+const http = require("http");
 
 class PuppeteerActions {
   constructor(port, profileId, token) {
@@ -9,21 +10,66 @@ class PuppeteerActions {
     this.page = null;
   }
 
-  async connectToBrowser(sessionId) {
-    // MultiLogin cung cấp cổng debugging cho profile
-    const browserWSEndpoint = `ws://127.0.0.1:${this.port}/devtools/browser/${sessionId}`;
-    this.browser = await puppeteer.connect({
-      browserWSEndpoint,
-      defaultViewport: null,
+  async connectToBrowser() {
+    return new Promise((resolve, reject) => {
+      const url = `http://127.0.0.1:${this.port}/api/v1/profile/start?automation=true&puppeteer=true&profileId=${this.profileId}`;
+
+      http
+        .get(url, (resp) => {
+          let data = "";
+
+          // Nhận data theo chunks
+          resp.on("data", (chunk) => {
+            data += chunk;
+          });
+
+          resp.on("end", () => {
+            try {
+              const json = JSON.parse(data);
+              // Lấy ws endpoint từ key khả dĩ
+              const ws = json.ws || json.wsUrl || json.value;
+              if (!ws) throw new Error("WebSocket URL not found in response");
+              resolve(ws);
+            } catch (err) {
+              reject(err);
+            }
+          });
+        })
+        .on("error", (err) => {
+          reject(err);
+        });
     });
-    const pages = await this.browser.pages();
-    this.page = pages[0] || (await this.browser.newPage()); 
   }
 
-  async runDemo() {
-    if (!this.page) throw new Error("Chưa kết nối tới trình duyệt");
-    await this.page.goto("https://example.com", { waitUntil: "networkidle2" });
-    return "Demo hoàn tất";
+  async run(ws) {
+    try {
+      //Connecting Puppeteer with Mimic instance and performing simple automation.
+      const browser = await puppeteer.connect({
+        browserWSEndpoint: ws,
+        defaultViewport: null,
+      });
+      const page = await browser.newPage();
+      await page.goto("https://sellercentral.amazon.com/home");
+      await page.screenshot({
+        path: `/home/${process.env.USER}/Desktop/multiloginScreenshot.png`,
+      });
+
+
+      // Find the password input field and type the password
+      await page.waitForSelector('input[type="password"][name="password"]', { visible: true });
+
+      // Prompt the user for the password
+      const password = await page.evaluate(() => {
+        return prompt("Please enter your password:");
+      });
+
+      // Type the password into the password field
+      await page.type('input[type="password"][name="password"]', password);
+
+      await browser.close();
+    } catch (err) {
+      console.log(err.message);
+    }
   }
 
   async close() {

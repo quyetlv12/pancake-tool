@@ -141,9 +141,10 @@ app.get("/api/open-browser/:profileId", async (req, res) => {
       });
     }
 
+    let token = apiKey || process.env.MULTILOGIN_API_TOKEN || "";
+
     // Xác định port MultiLogin
     let multiLoginPort = req.query.port || process.env.MULTILOGIN_PORT;
-    
 
     if (!multiLoginPort) {
       const matches = await findMultiLoginPorts(30000, 50000);
@@ -157,68 +158,25 @@ app.get("/api/open-browser/:profileId", async (req, res) => {
     }
 
     // Tạo timestamp
-    const timestamp = Math.floor(Date.now() / 1000);
 
-    // Tạo URL để mở trình duyệt
-    const openUrl = `http://127.0.0.1:${multiLoginPort}/session/open/${profileId}?ts=${timestamp}`;
+    // Khởi tạo PuppeteerActions và kết nối với trình duyệt
+    const puppeteerActions = new PuppeteerActions(
+      multiLoginPort,
+      profileId,
+      token
+    );
+    // Kết nối với trình duyệt
+    const ws = await puppeteerActions.connectToBrowser();
 
-    const token =
-      apiKey ||
-      process.env.MULTILOGIN_API_TOKEN ||
-      process.env.MULTILOGIN_API_KEY ||
-      "";
-      
-    // Gọi API để mở trình duyệt
-    const axios = require("axios");
-    const response = await axios.get(openUrl, {
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+    // Thực hiện demo với PuppeteerActions
+    const demoResult = await puppeteerActions.run(ws);
+
+    return res.json({
+      success: true,
+      message: "Đã mở trình duyệt MultiLogin thành công và thực hiện demo",
+      sessionId,
+      demoResult,
     });
-
-    if (response.status === 200) {
-      // Lấy sessionId từ response
-      const sessionId = response.data.value;
-
-
-      console.log("sessionId" , sessionId);
-      
-
-      // Lưu thông tin phiên làm việc
-      app.locals.browserSessions[profileId] = {
-        sessionId,
-        port: multiLoginPort,
-        timestamp: Date.now(),
-      };
-
-      // Khởi tạo PuppeteerActions và kết nối với trình duyệt
-      const puppeteerActions = new PuppeteerActions(multiLoginPort, profileId, token);
-      // Kết nối với trình duyệt
-      await puppeteerActions.connectToBrowser(sessionId);
-
-
-      console.log("puppeteerActions" , puppeteerActions);
-      
-
-      // Thực hiện demo tự động
-      const demoResult = await puppeteerActions.runDemo();
-
-      // Lưu puppeteerActions vào session
-      app.locals.browserSessions[profileId].puppeteerActions = puppeteerActions;
-
-      return res.json({
-        success: true,
-        message: "Đã mở trình duyệt MultiLogin thành công và thực hiện demo",
-        sessionId,
-        demoResult,
-      });
-    } else {
-      return res.status(response.status || 500).json({
-        success: false,
-        error: "Không thể mở trình duyệt MultiLogin",
-      });
-    }
   } catch (error) {
     console.error("Lỗi khi mở trình duyệt MultiLogin:", error);
     res.status(500).json({

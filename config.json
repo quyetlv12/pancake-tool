@@ -1,0 +1,20 @@
+{
+  "keyword": "iphone,omega",
+  "searchWaitMin": 3,
+  "searchWaitMax": 13,
+  "productCountMin": 2,
+  "productCountMax": 5,
+  "detailWaitMin": 2,
+  "detailWaitMax": 5,
+  "watchlistChance": 12,
+  "saveSellerChance": 5,
+  "imageWaitMin": 5,
+  "imageWaitMax": 7,
+  "soldThreshold": 212,
+  "viewHelpContact": true,
+  "viewProduct": true,
+  "imageClickCount": 3,
+  "enableContactSeller": true,
+  "contactSellerChance": 70,
+  "policyChance": 30
+}

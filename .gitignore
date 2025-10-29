@@ -1,30 +1,42 @@
-node_modules/
-.env
-.env.local
-.env.*.local
+# Node.js dependencies
+/node_modules
+/npm-debug.log*
+/yarn-debug.log*
+/yarn-error.log*
+
+# Logs
+/logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+
+# Runtime data
+/data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Config & secrets
+config/*.local.*
+config/*.secret.*
+account.txt
+config.txt
+keywords.txt
+
+# Build / coverage
+/dist
+/build
+/coverage
+
+# OS files
 .DS_Store
 Thumbs.db
-dist/
-build/
-*.tgz
-*.tar.gz
+
+# IDE/editor files
 .vscode/
 .idea/
 *.swp
 *.swo
-*~
-.cache/
-.parcel-cache/
-.next/
-.nuxt/
-.vuepress/dist
-.serverless/
-.fusebox/
-.rollup.cache
-.output
-.vercel
-.netlify
+
+dist/*
+
+/.exe

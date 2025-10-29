@@ -1,21 +1,46 @@
 {
-  "name": "tool-get-qr-esim-rdm",
+  "name": "ebay-search-tool",
   "version": "1.0.0",
-  "main": "index.js",
+  "description": "Tool tìm kiếm sản phẩm trên eBay bằng Node.js",
+  "main": "main.js",
+  "bin": "main.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon index.js"
+    "start": "node main.js",
+    "build": "pkg . --out-path dist",
+    "build:exe": "pkg . --targets node18-win-x64 --out-path dist --compress GZip",
+    "build:debug": "pkg . --targets node18-win-x64 --out-path dist --debug"
   },
-  "keywords": [],
+  "pkg": {
+    "targets": [
+      "node18-win-x64"
+    ],
+    "assets": [
+      "views/**/*",
+      "node_modules/pug/**/*",
+      "node_modules/puppeteer/.local-chromium/**/*",
+      "default_keywords.txt",
+      "config.json"
+    ],
+    "scripts": [
+      "node_modules/puppeteer/lib/**/*.js"
+    ]
+  },
+  "keywords": [
+    "ebay",
+    "search",
+    "automation",
+    "nodejs"
+  ],
   "author": "",
-  "license": "ISC",
-  "description": "",
+  "license": "MIT",
   "dependencies": {
-    "express": "^5.1.0",
-    "express-fileupload": "^1.5.2",
-    "nodemon": "^3.1.10",
-    "puppeteer": "^24.15.0",
-    "socket.io": "^4.8.1",
-    "xlsx": "^0.18.5"
+    "express": "^4.18.2",
+    "node-fetch": "^2.6.7",
+    "pug": "^3.0.3",
+    "puppeteer": "^21.6.1",
+    "readline-sync": "^1.4.10"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
   }
 }

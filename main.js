@@ -2,21 +2,13 @@ const puppeteer = require("puppeteer");
 const Config = require("./config");
 const fs = require("fs");
 const path = require("path");
-const { spawn, exec } = require("child_process");
+const { spawn } = require("child_process");
 const os = require("os");
 const fetch = require("node-fetch");
 const express = require("express");
-const multer = require("multer");
-const XLSX = require("xlsx");
-const {
-  processProductTab,
-  findInputByRegex,
-  configProduct,
-  followStep2,
-} = require("./productActions.js");
-const { clickToAddProduct } = require("./actions/clickToAddProduct.js");
-const { searchProduct } = require("./actions/searchProduct.js");
-const { createaNewListing } = require("./actions/createaNewListing.js");
+const { actionPage } = require("./actions.js");
+
+
 class EbaySearchTool {
   constructor() {
     this.browser = null;
@@ -26,135 +18,19 @@ class EbaySearchTool {
     this.isToolRunning = false;
     this.webInterfaceConfig = null;
     this.serverPort = null; // Lưu port của web server
-    this.machineId = Math.floor(Math.random() * 100) + 1;
-    this.assignedKeyword = null; // Sẽ được gán khi người dùng nhập từ web interface
-    this.generatedConfigs = new Map(); // Theo dõi các config đã tạo
-    this.configHistory = []; // Lịch sử các config để tránh trùng lặp
     this.policyReadInSession = false; // Theo dõi đã đọc policy trong phiên này chưa
-    this.shuffledKeywords = null; // Lưu thứ tự keyword đã random để đảm bảo nhất quán
+    this.loopTimer = null; // Bộ hẹn giờ lặp vô hạn
+    this.loopIntervalMs = null; // Khoảng thời gian giữa các chu kỳ
+    this.loopEnabled = false; // Bật/tắt vòng lặp nội bộ
+    this.hasOpenedActionsPage = false; // Chỉ điều hướng đến trang hành động lần đầu
+    this.actionsPageUrl = "https://pos.pancake.vn/shop/100137753/order"; // Trang hành động
 
-    console.log(`🤖 Machine ID: ${this.machineId}`);
-    console.log(`📝 Từ khóa sẽ được nhập từ web interface`);
-
-    // Random default config khi khởi động
-    this.randomizeDefaultConfig();
+    console.log(`🛠️ Khởi động tool với cấu hình tối giản (chỉ thời gian lặp)`);
   }
 
-  // Phương thức này không còn sử dụng vì từ khóa sẽ được nhập từ web interface
-  getRandomKeyword() {
-    // Trả về null vì từ khóa sẽ được người dùng nhập từ web interface
-    return null;
-  }
 
-  // Hàm shuffle array sử dụng Fisher-Yates algorithm
-  shuffleArray(array) {
-    const shuffled = [...array]; // Tạo bản sao để không thay đổi array gốc
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
-  }
-
-  // Hệ thống random nâng cao - tạo config duy nhất cho mỗi lần chạy
-  randomizeDefaultConfig() {
-    // Tạo seed duy nhất dựa trên timestamp và random
-    const timestamp = Date.now();
-    const randomSeed = Math.floor(Math.random() * 1000000);
-    const uniqueSeed = timestamp + randomSeed;
-
-    // Sử dụng seed để tạo random có thể tái tạo
-    const seededRandom = (seed) => {
-      const x = Math.sin(seed) * 10000;
-      return x - Math.floor(x);
-    };
-
-    let currentSeed = uniqueSeed;
-    const nextRandom = () => {
-      currentSeed = (currentSeed * 9301 + 49297) % 233280;
-      return currentSeed / 233280;
-    };
-
-    const randomConfig = {
-      // Thời gian chờ tìm kiếm (random rộng)
-      searchWaitMin: 1 + Math.floor(nextRandom() * 8), // 1-8
-      searchWaitMax: 6 + Math.floor(nextRandom() * 15), // 6-20
-
-      // Số lượng sản phẩm (random rộng)
-      productCountMin: 1 + Math.floor(nextRandom() * 4), // 1-4
-      productCountMax: 3 + Math.floor(nextRandom() * 12), // 3-14
-      productCount: 2 + Math.floor(nextRandom() * 8), // 2-9 (fallback)
-
-      // Thời gian xem chi tiết (random rộng)
-      detailWaitMin: 1 + Math.floor(nextRandom() * 6), // 1-6
-      detailWaitMax: 4 + Math.floor(nextRandom() * 12), // 4-15
-
-      // Thời gian cuộn và chờ (random rộng)
-      scrollWait1: 1 + Math.floor(nextRandom() * 5), // 1-5
-      scrollWait2: 1 + Math.floor(nextRandom() * 6), // 1-6
-      scrollWait3: 2 + Math.floor(nextRandom() * 8), // 2-9
-      tabDelay: 1 + Math.floor(nextRandom() * 4), // 1-4
-
-      // Tỷ lệ hành động (random rộng)
-      watchlistChance: 1 + Math.floor(nextRandom() * 35), // 1-35%
-      saveSellerChance: 1 + Math.floor(nextRandom() * 25), // 1-25%
-      contactSellerChance: 30 + Math.floor(nextRandom() * 60), // 30-89%
-      policyChance: 5 + Math.floor(nextRandom() * 50), // 5-54%
-
-      // Số lần click ảnh (random rộng)
-      imageClickCount: 1 + Math.floor(nextRandom() * 12), // 1-12
-      imageWaitMin: 2 + Math.floor(nextRandom() * 8), // 2-9
-      imageWaitMax: 5 + Math.floor(nextRandom() * 15), // 5-19
-
-      // Ngưỡng sold (random rộng)
-      soldThreshold: 50 + Math.floor(nextRandom() * 500), // 50-549
-
-      // Các tùy chọn boolean (random)
-      viewHelpContact: nextRandom() > 0.5, // 50% chance
-      viewProduct: nextRandom() > 0.1, // 90% chance
-      viewReviews: nextRandom() > 0.25, // 75% chance
-      headless: nextRandom() > 0.85, // 15% chance headless
-      useExistingBrowser: nextRandom() > 0.6, // 40% chance
-      useDefaultProfile: nextRandom() > 0.15, // 85% chance
-    };
-
-    // Tạo fingerprint duy nhất cho config này
-    const configFingerprint = this.generateConfigFingerprint(
-      randomConfig,
-      uniqueSeed
-    );
-    randomConfig.configId = configFingerprint;
-    randomConfig.timestamp = timestamp;
-    randomConfig.seed = uniqueSeed;
-
-    console.log("🎲 Random config duy nhất được tạo:");
-    console.log(`🆔 Config ID: ${configFingerprint}`);
-    console.log(`⏰ Timestamp: ${new Date(timestamp).toLocaleString()}`);
-    console.log(`🌱 Seed: ${uniqueSeed}`);
-    console.log(
-      `⏱️  Thời gian chờ tìm kiếm: ${randomConfig.searchWaitMin}-${randomConfig.searchWaitMax}s`
-    );
-    console.log(
-      `📦 Số sản phẩm: ${randomConfig.productCountMin}-${randomConfig.productCountMax}`
-    );
-    console.log(
-      `👁️  Thời gian xem chi tiết: ${randomConfig.detailWaitMin}-${randomConfig.detailWaitMax}s`
-    );
-    console.log(
-      `🖼️  Click ảnh: ${randomConfig.imageClickCount} lần (${randomConfig.imageWaitMin}-${randomConfig.imageWaitMax}s)`
-    );
-    console.log(
-      `📊 Watchlist: ${randomConfig.watchlistChance}%, Seller: ${randomConfig.saveSellerChance}%`
-    );
-    console.log(
-      `🎯 Contact: ${randomConfig.contactSellerChance}%, Policy: ${randomConfig.policyChance}%`
-    );
-    console.log(
-      `🔧 Headless: ${randomConfig.headless}, Browser: ${randomConfig.useExistingBrowser}`
-    );
-
-    this.defaultRandomConfig = randomConfig;
-  }
+  // Không dùng random/fingerprint nữa
+  randomizeDefaultConfig() {}
 
   // Tạo fingerprint duy nhất cho config
   generateConfigFingerprint(config, seed) {
@@ -214,193 +90,22 @@ class EbaySearchTool {
     return fingerprint;
   }
 
-  // Tạo config duy nhất cho mỗi từ khóa search với kiểm tra trùng lặp
+  // Logic từ khoá đã bị loại bỏ
   generateUniqueConfigForKeyword(keyword) {
-    // Kiểm tra xem đã có config cho keyword này chưa
-    const existingConfig = this.generatedConfigs.get(keyword);
-    if (existingConfig) {
-      console.log(
-        `🔄 Sử dụng lại config cho từ khóa "${keyword}": ${existingConfig.configId}`
-      );
-      return existingConfig;
-    }
-
-    // Tạo seed dựa trên keyword và timestamp với độ phức tạp cao
-    const keywordHash = keyword.split("").reduce((a, b) => {
-      a = (a << 5) - a + b.charCodeAt(0);
-      return a & a;
-    }, 0);
-
-    const timestamp = Date.now();
-    const randomComponent = Math.floor(Math.random() * 1000000);
-    const uniqueSeed =
-      Math.abs(keywordHash) + timestamp + randomComponent + this.machineId;
-
-    let currentSeed = uniqueSeed;
-    const nextRandom = () => {
-      currentSeed = (currentSeed * 9301 + 49297) % 233280;
-      return currentSeed / 233280;
-    };
-
-    const keywordConfig = {
-      // Thời gian chờ tìm kiếm (random rộng hơn)
-      searchWaitMin: 1 + Math.floor(nextRandom() * 10), // 1-10
-      searchWaitMax: 8 + Math.floor(nextRandom() * 20), // 8-27
-
-      // Số lượng sản phẩm (random rộng hơn)
-      productCountMin: 1 + Math.floor(nextRandom() * 5), // 1-5
-      productCountMax: 4 + Math.floor(nextRandom() * 16), // 4-19
-
-      // Thời gian xem chi tiết (random rộng hơn)
-      detailWaitMin: 1 + Math.floor(nextRandom() * 8), // 1-8
-      detailWaitMax: 5 + Math.floor(nextRandom() * 18), // 5-22
-
-      // Thời gian cuộn và chờ (random rộng hơn)
-      scrollWait1: 1 + Math.floor(nextRandom() * 7), // 1-7
-      scrollWait2: 1 + Math.floor(nextRandom() * 8), // 1-8
-      scrollWait3: 2 + Math.floor(nextRandom() * 12), // 2-13
-      tabDelay: 1 + Math.floor(nextRandom() * 6), // 1-6
-
-      // Tỷ lệ hành động (random rộng hơn)
-      watchlistChance: 1 + Math.floor(nextRandom() * 45), // 1-45%
-      saveSellerChance: 1 + Math.floor(nextRandom() * 35), // 1-35%
-      contactSellerChance: 25 + Math.floor(nextRandom() * 70), // 25-94%
-      policyChance: 5 + Math.floor(nextRandom() * 60), // 5-64%
-
-      // Click ảnh (random rộng hơn)
-      imageClickCount: 1 + Math.floor(nextRandom() * 15), // 1-15
-      imageWaitMin: 1 + Math.floor(nextRandom() * 10), // 1-10
-      imageWaitMax: 6 + Math.floor(nextRandom() * 20), // 6-25
-
-      // Ngưỡng sold (random rộng hơn)
-      soldThreshold: 30 + Math.floor(nextRandom() * 700), // 30-729
-
-      // Boolean options với tỷ lệ khác nhau
-      viewHelpContact: nextRandom() > 0.3 + nextRandom() * 0.4, // 30-70% chance
-      viewProduct: nextRandom() > 0.05 + nextRandom() * 0.15, // 85-95% chance
-      viewReviews: nextRandom() > 0.2 + nextRandom() * 0.3, // 70-80% chance
-      headless: nextRandom() > 0.8 + nextRandom() * 0.15, // 5-20% chance
-      useExistingBrowser: nextRandom() > 0.4 + nextRandom() * 0.4, // 20-60% chance
-      useDefaultProfile: nextRandom() > 0.1 + nextRandom() * 0.2, // 70-90% chance
-    };
-
-    // Tạo fingerprint cho config của keyword này
-    const configFingerprint = this.generateConfigFingerprint(
-      keywordConfig,
-      uniqueSeed
-    );
-    keywordConfig.configId = configFingerprint;
-    keywordConfig.keyword = keyword;
-    keywordConfig.timestamp = timestamp;
-    keywordConfig.seed = uniqueSeed;
-
-    // Lưu config vào Map để tránh tạo lại
-    this.generatedConfigs.set(keyword, keywordConfig);
-
-    console.log(`🔑 Config hoàn toàn duy nhất cho từ khóa "${keyword}":`);
-    console.log(`🆔 Config ID: ${configFingerprint}`);
-    console.log(`⏰ Timestamp: ${new Date(timestamp).toLocaleString()}`);
-    console.log(`🌱 Seed: ${uniqueSeed}`);
-    console.log(
-      `⏱️  Search wait: ${keywordConfig.searchWaitMin}-${keywordConfig.searchWaitMax}s`
-    );
-    console.log(
-      `📦 Products: ${keywordConfig.productCountMin}-${keywordConfig.productCountMax}`
-    );
-    console.log(
-      `👁️  Detail wait: ${keywordConfig.detailWaitMin}-${keywordConfig.detailWaitMax}s`
-    );
-    console.log(
-      `🖼️  Image clicks: ${keywordConfig.imageClickCount} (${keywordConfig.imageWaitMin}-${keywordConfig.imageWaitMax}s)`
-    );
-    console.log(
-      `📊 Actions - Watchlist: ${keywordConfig.watchlistChance}%, Seller: ${keywordConfig.saveSellerChance}%`
-    );
-    console.log(
-      `🎯 Contact: ${keywordConfig.contactSellerChance}%, Policy: ${keywordConfig.policyChance}%`
-    );
-    console.log(
-      `🔧 Settings - Headless: ${keywordConfig.headless}, Existing Browser: ${keywordConfig.useExistingBrowser}`
-    );
-
-    return keywordConfig;
+    console.log(`ℹ️ Bỏ qua logic từ khoá: "${keyword}"`);
+    return null;
   }
 
   // Lấy config từ web interface
   getConfigFromWebInterface() {
-    // Lấy từ web interface nếu có, nếu không lấy từ defaultRandomConfig
-    const config = this.webInterfaceConfig
-      ? { ...this.webInterfaceConfig }
-      : { ...this.defaultRandomConfig };
+    // Chỉ sử dụng cấu hình Thời gian lặp (giây)
+    const overrides = this.webInterfaceConfig ? { ...this.webInterfaceConfig } : {};
+    let intervalSeconds = overrides.intervalSeconds;
+    intervalSeconds = parseInt(intervalSeconds, 10);
+    // Cho phép 0 giây để chạy siêu tốc; fallback 1 nếu giá trị không hợp lệ
+    if (Number.isNaN(intervalSeconds) || intervalSeconds < 0) intervalSeconds = 1;
 
-    // Bật các flag UI cố định
-    config.viewHelpContact = true;
-    config.viewProduct = true;
-
-    // Nếu keyword trống thì thử nạp từ file default_keywords.txt và random thứ tự
-    if (
-      !config.keyword ||
-      (typeof config.keyword === "string" && config.keyword.trim() === "")
-    ) {
-      try {
-        const keywordsFile = path.join(__dirname, "default_keywords.txt");
-        if (fs.existsSync(keywordsFile)) {
-          const raw = fs.readFileSync(keywordsFile, "utf-8");
-          const parsedKeywords = raw
-            .split(/[\n,]/)
-            .map((k) => k.trim())
-            .filter((k) => k.length > 0);
-          if (parsedKeywords.length > 0) {
-            // Nếu chưa có thứ tự random, tạo mới
-            if (this.shuffledKeywords === null) {
-              this.shuffledKeywords = this.shuffleArray(parsedKeywords);
-              console.log(
-                "🎲 Đã random thứ tự keyword từ file default_keywords.txt"
-              );
-            }
-            config.keyword = this.shuffledKeywords.join(",");
-          }
-        }
-      } catch (err) {
-        console.log("⚠️  Không thể nạp từ default_keywords.txt:", err.message);
-      }
-    }
-
-    // Xử lý enablePolicyReading - nếu tắt thì set policyChance = 0
-    if (!config.enablePolicyReading) {
-      config.policyChance = 0;
-    }
-
-    // Xử lý enableContactSeller - nếu tắt thì set contactSellerChance = 0
-    if (config.enableContactSeller === false) {
-      config.contactSellerChance = 0;
-    }
-
-    // Xử lý contactQuestions - đảm bảo là array
-    if (!config.contactQuestions || !Array.isArray(config.contactQuestions)) {
-      config.contactQuestions = [];
-    }
-
-    // Convert string numbers to integers
-    [
-      "searchWaitMin",
-      "searchWaitMax",
-      "productCountMin",
-      "productCountMax",
-      "detailWaitMin",
-      "detailWaitMax",
-      "watchlistChance",
-      "saveSellerChance",
-      "imageClickCount",
-      "contactSellerChance",
-      "policyChance",
-    ].forEach((key) => {
-      if (config[key] !== undefined && config[key] !== null) {
-        config[key] = parseInt(config[key]);
-      }
-    });
-
-    return config;
+    return { intervalSeconds };
   }
 
   // Khởi động web server
@@ -418,60 +123,25 @@ class EbaySearchTool {
       app.use(express.urlencoded({ extended: true }));
       app.use(express.static("."));
 
-      // Multer để nhận file Excel từ màn hình config
-      const upload = multer({ storage: multer.memoryStorage() });
+      // Bỏ Multer: không còn chức năng upload
 
       // Serve the configuration interface
       app.get("/", (req, res) => {
         try {
           const configInstance = new Config();
           const config = configInstance.getAll();
-          // Nếu keyword đang trống, nạp từ default_keywords.txt với thứ tự đã random để hiển thị trên UI
-          if (
-            !config.keyword ||
-            (typeof config.keyword === "string" && config.keyword.trim() === "")
-          ) {
-            try {
-              const keywordsFile = path.join(__dirname, "default_keywords.txt");
-              if (fs.existsSync(keywordsFile)) {
-                const raw = fs.readFileSync(keywordsFile, "utf-8");
-                const parsedKeywords = raw
-                  .split(/[\n,]/)
-                  .map((k) => k.trim())
-                  .filter((k) => k.length > 0);
-                if (parsedKeywords.length > 0) {
-                  // Sử dụng thứ tự đã random nếu có, nếu không thì tạo mới
-                  if (this.shuffledKeywords === null) {
-                    this.shuffledKeywords = this.shuffleArray(parsedKeywords);
-                    console.log("🎲 Đã random thứ tự keyword cho UI display");
-                  }
-                  config.keyword = this.shuffledKeywords.join(",");
-                }
-              }
-            } catch (err) {
-              console.log(
-                "⚠️  Không thể nạp từ default_keywords.txt khi render UI:",
-                err.message
-              );
-            }
-          }
-          res.render("config", { config: config, message: null });
+          res.render("config", { config, message: null });
         } catch (error) {
           console.error("❌ Lỗi khi tải cấu hình:", error.message);
           const defaultConfig = new Config().getAll();
-          res.render("config", {
-            config: defaultConfig,
-            message: {
-              type: "error",
-              text: "Không thể tải cấu hình, sử dụng cấu hình mặc định",
-            },
-          });
+          res.render("config", { config: defaultConfig, message: null });
         }
       });
 
-      // Upload file Excel để nạp danh sách keyword
-      app.post("/upload-keywords", upload.single("excel"), (req, res) => {
-        try {
+      // Upload file Excel để nạp danh sách keyword (đã loại bỏ)
+      app.post("/upload-keywords", (req, res) => {
+        return res.status(410).json({ error: "Endpoint removed" });
+        /*
           if (!req.file || !req.file.buffer) {
             return res
               .status(400)
@@ -497,11 +167,19 @@ class EbaySearchTool {
           if (nameColIndex === -1) nameColIndex = 0;
 
           // Xác định cột brand/branch và images nếu có
-          const brandColIndex =
-            headers.indexOf("brand") !== -1
-              ? headers.indexOf("brand")
-              : headers.indexOf("brand");
+          const brandColIndex = headers.indexOf("brand")
           const imagesColIndex = headers.indexOf("images");
+
+          const priceColIndex = headers.indexOf("price");
+
+          const list_priceIndex =  headers.indexOf("list_price");
+
+
+          const quantityIndex = headers.indexOf("quantity");
+
+          const weightIndex = headers.indexOf("weight");
+
+          const skuColIndex = headers.indexOf("sku");
 
           const keywords = rows
             .slice(1)
@@ -549,7 +227,35 @@ class EbaySearchTool {
                   .filter((s) => s.length > 0);
               }
             }
-            productMap[name.toLowerCase()] = { brand, images };
+
+            let sku = null;
+            if (skuColIndex !== -1 && r[skuColIndex] !== undefined) {
+              sku = String(r[skuColIndex]).trim();
+            }
+
+            let quantity = null;
+            if (quantityIndex !== -1 && r[quantityIndex] !== undefined) {
+              quantity = Number(r[quantityIndex]);
+            }
+            
+            let weight = null;
+            if (weightIndex !== -1 && r[weightIndex] !== undefined) {
+              weight = Number(r[weightIndex]);
+            }
+
+            let price = null;
+            if (priceColIndex !== -1 && r[priceColIndex] !== undefined) {
+              const price = Number(r[priceColIndex]);
+            }
+
+            let list_price = null;
+            if (list_priceIndex !== -1 && r[list_priceIndex] !== undefined) {
+              list_price = Number(r[list_priceIndex]);
+            }
+
+            
+
+            productMap[name.toLowerCase()] = { brand, images , sku, quantity, weight, price, list_price };
           });
 
           this.uploadedProductsMap = productMap; // Lưu vào instance để dùng trong search flow
@@ -561,45 +267,41 @@ class EbaySearchTool {
             .status(500)
             .json({ error: "Lỗi xử lý file Excel: " + err.message });
         }
+        */
       });
 
-      // API endpoint để bắt đầu tool
+      // API endpoint để bắt đầu chế độ lặp vô hạn theo thời gian nhập
       app.post("/start-tool", async (req, res) => {
         try {
-          if (this.isToolRunning) {
-            return res.json({ success: false, message: "Tool đang chạy!" });
-          }
-
-          console.log("🚀 Bắt đầu chạy tool với cấu hình từ web interface...");
-
-          // Reset trạng thái policy cho phiên mới
-          this.policyReadInSession = false;
-          console.log("🔄 Reset trạng thái policy cho phiên tìm kiếm mới");
-
-          // Lấy config từ web interface thay vì file
           const webConfig = this.getConfigFromWebInterface();
           this.config.config = webConfig;
 
-          console.log("📋 Cấu hình được sử dụng:", webConfig);
+          // Thiết lập khoảng thời gian lặp (cho phép 0ms để siêu tốc)
+          this.loopIntervalMs = Math.max(0, webConfig.intervalSeconds) * 1000;
 
-          // Start tool execution
-          this.isToolRunning = true;
-          this.executeSearchTool()
-            .then(() => {
-              this.isToolRunning = false;
-            })
-            .catch((error) => {
-              console.error("❌ Lỗi khi chạy tool:", error);
-              this.isToolRunning = false;
-            });
+          // Nếu đã có timer cũ thì hủy và tạo lại
+          if (this.loopTimer) {
+            clearTimeout(this.loopTimer);
+            this.loopTimer = null;
+          }
 
-          res.json({ success: true, message: "Tool đã bắt đầu chạy!" });
+          console.log(`⏱️  Bật chế độ lặp mỗi ${webConfig.intervalSeconds} giây`);
+          // Bật vòng lặp nội bộ thay vì lên lịch ngoài
+          this.loopEnabled = true;
+
+          // Chạy ngay một lần nếu chưa chạy; vòng lặp sẽ diễn ra bên trong runningTool
+          if (!this.isToolRunning) {
+            this.policyReadInSession = false;
+            this.isToolRunning = true;
+            this.runStartTool()
+              .then(() => { this.isToolRunning = false; })
+              .catch((error) => { console.error("❌ Lỗi khi chạy tool:", error); this.isToolRunning = false; });
+          }
+
+          res.json({ success: true, message: "Đã bật chế độ lặp vô hạn" });
         } catch (error) {
           console.error("❌ Lỗi server:", error.message);
-          res.status(500).json({
-            success: false,
-            message: "Có lỗi xảy ra: " + error.message,
-          });
+          res.status(500).json({ success: false, message: "Có lỗi xảy ra: " + error.message });
         }
       });
 
@@ -642,21 +344,7 @@ class EbaySearchTool {
 
       // API endpoint để lấy thông tin config uniqueness
       app.get("/config-info", (req, res) => {
-        try {
-          const currentConfig = this.defaultRandomConfig;
-          const configInfo = {
-            configId: currentConfig?.configId || null,
-            timestamp: currentConfig?.timestamp || null,
-            seed: currentConfig?.seed || null,
-            totalConfigs: this.generatedConfigs.size,
-            configHistoryLength: this.configHistory.length,
-            machineId: this.machineId,
-          };
-          res.json(configInfo);
-        } catch (error) {
-          console.error("❌ Lỗi khi lấy thông tin config:", error.message);
-          res.status(500).json({ error: "Có lỗi xảy ra: " + error.message });
-        }
+        return res.status(410).json({ error: "Endpoint removed" });
       });
 
       // API endpoint để lấy danh sách tin nhắn từ message.js
@@ -672,37 +360,7 @@ class EbaySearchTool {
 
       // API endpoint để preview config cho keyword
       app.post("/preview-config", (req, res) => {
-        try {
-          const { keyword } = req.body;
-          if (!keyword) {
-            return res.status(400).json({ error: "Keyword is required" });
-          }
-
-          // Kiểm tra xem đã có config cho keyword này chưa
-          const existingConfig = this.generatedConfigs.get(keyword);
-          if (existingConfig) {
-            res.json({
-              configId: existingConfig.configId,
-              timestamp: existingConfig.timestamp,
-              seed: existingConfig.seed,
-              isExisting: true,
-            });
-          } else {
-            // Tạo preview config (không lưu vào Map)
-            const previewConfig = this.generateUniqueConfigForKeyword(keyword);
-            // Xóa khỏi Map vì đây chỉ là preview
-            this.generatedConfigs.delete(keyword);
-            res.json({
-              configId: previewConfig.configId,
-              timestamp: previewConfig.timestamp,
-              seed: previewConfig.seed,
-              isExisting: false,
-            });
-          }
-        } catch (error) {
-          console.error("❌ Lỗi khi preview config:", error.message);
-          res.status(500).json({ error: "Có lỗi xảy ra: " + error.message });
-        }
+        return res.status(410).json({ error: "Endpoint removed" });
       });
 
       const tryStartServer = (port) => {
@@ -894,6 +552,7 @@ class EbaySearchTool {
           );
           debugPort = 9224;
 
+          const profileDirName = this.config.get("profileDirectory") || "Default";
           const defaultProfileDir = path.join(
             os.homedir(),
             "AppData",
@@ -901,9 +560,9 @@ class EbaySearchTool {
             "Google",
             "Chrome",
             "User Data",
-            "Default"
+            profileDirName
           );
-          const ebayProfileDir = path.join(userDataDir, "Default");
+          const ebayProfileDir = path.join(userDataDir, profileDirName);
 
           if (!fs.existsSync(userDataDir)) {
             fs.mkdirSync(userDataDir, { recursive: true });
@@ -1346,65 +1005,69 @@ class EbaySearchTool {
       }
     }
 
+    // Bật chế độ tối ưu tải: chặn image/media/font để thao tác nhanh hơn
+    try {
+      await this.page.setRequestInterception(true);
+      this.page.on("request", (req) => {
+        const type = req.resourceType();
+        if (type === "image" || type === "media" || type === "font") {
+          return req.abort();
+        }
+        req.continue();
+      });
+      console.log("⚡ Đã bật tối ưu tải: chặn image/media/font");
+    } catch (e) {
+      console.log("⚠️ Không thể bật request interception:", e.message);
+    }
+
     console.log("✅ Browser đã sẵn sàng!");
     return true;
   }
 
-  async searchEbay(searchTerm) {
+  async runningTool() {
     try {
-      console.log(`🔍 Đang tìm kiếm: "${searchTerm}"...`);
-
-      // Điều hướng đến eBay với thời gian đợi tự nhiên
-      await this.page.goto("https://sellercentral.amazon.com/home", {
-        waitUntil: "networkidle2",
-      });
-
-      // Đợi trang load xong và thêm thời gian nghỉ như người dùng thật
-      await this.page.waitForSelector("body", { timeout: 15000 });
-
-      // Thời gian nghỉ sau khi trang load (2-4 giây)
-      const pageLoadDelay = 2000 + Math.floor(Math.random() * 2000);
-      console.log(`⏳ Đợi trang ổn định (${pageLoadDelay}ms)...`);
-      await this.page.waitForTimeout(pageLoadDelay);
-
-      // Click nút thêm sản phẩm
-      await clickToAddProduct(this.page);
-
-      await this.page.waitForSelector("body", { timeout: 15000 });
-
-      // Tìm input search và nhập text
-      await searchProduct(this.page, searchTerm);
-
-      // Tạo mới listing
-      await createaNewListing(this.page);
-
-      // Chuẩn bị dữ liệu từ Excel (brand, images) theo tên sản phẩm đang xử lý
-      let productData = { brand: null, images: [] };
-      try {
-        const key = String(searchTerm || "")
-          .trim()
-          .toLowerCase();
-        if (key && this.uploadedProductsMap && this.uploadedProductsMap[key]) {
-          const row = this.uploadedProductsMap[key];
-          if (row && typeof row === "object") {
-            if (row.brand && String(row.brand).trim()) {
-              productData.brand = String(row.brand).trim();
-            }
-            if (Array.isArray(row.images)) {
-              productData.images = row.images;
-            }
-          }
-        }
-      } catch (e) {
-        console.log(
-          "⚠️ Không thể lấy dữ liệu brand/images từ Excel:",
-          e.message
-        );
+      // Chỉ điều hướng lần đầu, các lần sau chỉ lặp lại action
+      if (!this.hasOpenedActionsPage || !this.page || this.page.isClosed()) {
+        await this.page.goto(this.actionsPageUrl, { waitUntil: "networkidle2" });
+        await this.page.waitForSelector("body", { timeout: 15000 });
+        // Bỏ chờ ngẫu nhiên để tăng tốc; tin cậy vào waitForSelector
+        this.hasOpenedActionsPage = true;
       }
 
-      await configProduct(this.page, productData);
+      // Thực hiện các hành động trên trang
+      await actionPage(this.page);
 
-      await followStep2(this.page, productData);
+      // Lặp lại bên trong runningTool theo cấu hình thời gian, không reload trang
+      if (this.loopEnabled) {
+        const scheduleNextCycle = () => {
+          this.loopTimer = setTimeout(async () => {
+            if (this.isToolRunning) return;
+            console.log("🔁 Bắt đầu chu kỳ lặp mới...");
+            this.policyReadInSession = false;
+            this.isToolRunning = true;
+            try {
+              // Chỉ chạy lại action mà không điều hướng lại
+              await actionPage(this.page);
+            } catch (error) {
+              console.error("❌ Lỗi chu kỳ:", error);
+            } finally {
+              this.isToolRunning = false;
+              scheduleNextCycle();
+            }
+          }, this.loopIntervalMs);
+        };
+
+        if (this.loopTimer) {
+          clearTimeout(this.loopTimer);
+          this.loopTimer = null;
+        }
+        scheduleNextCycle();
+      }
+    
+
+   
+
+
     } catch (error) {
       console.error("❌ Lỗi khi tìm kiếm:", error.message);
       console.error("📋 Chi tiết lỗi:", error.stack);
@@ -1412,35 +1075,12 @@ class EbaySearchTool {
       return [];
     }
   }
-
-  displayResults(products) {
-    console.log(`\n📦 Số lượng sản phẩm tìm thấy: ${products.length}`);
-    if (products.length === 0) {
-      console.log("❌ Không tìm thấy sản phẩm nào!");
-      return;
-    }
-
-    console.log("\n🎉 Kết quả tìm kiếm:");
-    console.log("=".repeat(80));
-
-    products.forEach((product, index) => {
-      console.log(`\n📦 Sản phẩm ${index + 1}:`);
-      if (product.searchKeyword)
-        console.log(`🔍 Từ khóa: ${product.searchKeyword}`);
-      console.log(`📝 Tiêu đề: ${product.title}`);
-      console.log(`💰 Giá: ${product.price}`);
-      if (product.subtitle) console.log(`📄 Mô tả: ${product.subtitle}`);
-      if (product.delivery) console.log(`🚚 Giao hàng: ${product.delivery}`);
-      if (product.location) console.log(`📍 Vị trí: ${product.location}`);
-      console.log(`🔗 Link: ${product.link}`);
-      console.log("-".repeat(80));
-    });
-  }
-
   async close() {
-    if (this.browser) {
-      await this.browser.close();
-      console.log("🔒 Đã đóng browser.");
+    // Không đóng browser theo yêu cầu: người dùng tự đóng thủ công
+    if (this.loopTimer) {
+      clearTimeout(this.loopTimer);
+      this.loopTimer = null;
+      console.log("⏹️  Đã dừng bộ lặp thời gian.");
     }
     if (this.server) {
       console.log("🔒 Đóng web server...");
@@ -1449,270 +1089,30 @@ class EbaySearchTool {
   }
 
   // Method để thực hiện tìm kiếm (được gọi từ web interface)
-  async executeSearchTool() {
+  async runStartTool() {
     try {
-      console.log("🔧 Bắt đầu thực hiện tìm kiếm...");
-
-      // Lấy config từ web interface
+      console.log("🔁 Thực hiện một chu kỳ theo thời gian lặp...");
       const webConfig = this.getConfigFromWebInterface();
-      console.log("📋 Config từ web interface:", webConfig);
-
-      // Nếu không có từ khóa từ giao diện, thử nạp từ file mặc định với thứ tự đã random
-      if (!webConfig.keyword || webConfig.keyword.trim() === "") {
-        try {
-          const keywordsFile = path.join(__dirname, "default_keywords.txt");
-          const raw = fs.readFileSync(keywordsFile, "utf-8");
-          const parsedKeywords = raw
-            .split(/[\,\n]/)
-            .map((k) => k.trim())
-            .filter((k) => k.length > 0);
-          if (parsedKeywords.length > 0) {
-            // Sử dụng thứ tự đã random nếu có, nếu không thì tạo mới
-            if (this.shuffledKeywords === null) {
-              this.shuffledKeywords = this.shuffleArray(parsedKeywords);
-              console.log("🎲 Đã random thứ tự keyword cho search");
-            }
-            webConfig.keyword = this.shuffledKeywords.join(",");
-            console.log(
-              `📚 Đã nạp ${this.shuffledKeywords.length} từ khóa từ file default_keywords.txt với thứ tự đã random`
-            );
-          } else {
-            console.log(
-              "⚠️  File default_keywords.txt không chứa từ khóa hợp lệ."
-            );
-          }
-        } catch (err) {
-          console.log(
-            "❌ Không thể đọc file default_keywords.txt:",
-            err.message
-          );
-        }
-      }
-
-      // Validate configuration trước khi chạy sau khi đã thử nạp từ file
-      if (!webConfig.keyword || webConfig.keyword.trim() === "") {
-        console.log("❌ Lỗi cấu hình:");
-        console.log(
-          "   - Từ khóa tìm kiếm không được để trống và không thể nạp từ file default_keywords.txt"
-        );
-        return;
-      }
-
-      const keyword = webConfig.keyword;
-      console.log("🔑 Từ khóa lấy được:", keyword);
-
-      // Cập nhật config object để các method khác có thể sử dụng
       this.config.config = webConfig;
 
-      if (keyword && keyword.trim()) {
-        console.log(`🎯 Sử dụng từ khóa từ cấu hình: ${keyword}`);
-
-        // Tách từ khóa theo dấu phẩy
-        const keywords = keyword
-          .split(",")
-          .map((k) => k.trim())
-          .filter((k) => k.length > 0);
-        console.log(
-          `📝 Đã tách thành ${keywords.length} từ khóa: ${keywords.join(", ")}`
-        );
-        console.log("🔍 Chi tiết từng từ khóa:");
-        keywords.forEach((kw, index) => {
-          console.log(`   ${index + 1}. "${kw}" (độ dài: ${kw.length})`);
-        });
-
-        console.log("keywords", keywords);
-
-        let allProducts = [];
-
-        console.log(`🚀 Bắt đầu vòng lặp xử lý ${keywords.length} từ khóa...`);
-        for (let i = 0; i < keywords.length; i++) {
-          const currentKeyword = keywords[i];
-          console.log(
-            `\n🔄 [${i + 1}/${
-              keywords.length
-            }] Bắt đầu tìm kiếm từ khóa: "${currentKeyword}"`
-          );
-          console.log(
-            `🔍 Debug: Từ khóa hiện tại có độ dài ${currentKeyword.length} ký tự`
-          );
-          console.log(
-            `📊 Debug: Tổng số sản phẩm đã tìm được: ${allProducts.length}`
-          );
-          console.log(
-            `⏰ Debug: Thời gian hiện tại: ${new Date().toLocaleTimeString()}`
-          );
-
-          try {
-            await this.searchEbay(currentKeyword);
-
-            // const products = await this.searchEbay(currentKeyword);
-            // console.log(
-            //   `✅ [${i + 1}/${
-            //     keywords.length
-            //   }] Hoàn thành tìm kiếm từ khóa: "${currentKeyword}"`
-            // );
-            // console.log(
-            //   `📦 Tìm thấy ${products.length} sản phẩm cho từ khóa "${currentKeyword}"`
-            // );
-
-            // // Thêm thông tin từ khóa vào mỗi sản phẩm
-            // const productsWithKeyword = products.map((product) => ({
-            //   ...product,
-            //   searchKeyword: currentKeyword,
-            // }));
-
-            // console.log(
-            //   `📈 Debug: Thêm ${productsWithKeyword.length} sản phẩm vào danh sách tổng`
-            // );
-            // allProducts = allProducts.concat(productsWithKeyword);
-            // console.log(
-            //   `📊 Debug: Tổng số sản phẩm sau khi thêm: ${allProducts.length}`
-            // );
-            // console.log(`🔄 Debug: Chuẩn bị chuyển sang từ khóa tiếp theo...`);
-
-            // // Đóng tất cả tab cũ trước khi chuyển sang từ khóa mới
-            // if (i < keywords.length - 1) {
-            //   console.log(
-            //     '🗂️  Đóng tất cả tab cũ của từ khóa "' + currentKeyword + '"...'
-            //   );
-            //   const pages = await this.browser.pages();
-
-            //   // Giữ lại tab đầu tiên (tab chính) và đóng các tab khác
-            //   for (let j = 1; j < pages.length; j++) {
-            //     try {
-            //       await pages[j].close();
-            //       console.log(`🗑️  Đã đóng tab ${j}`);
-            //     } catch (closeError) {
-            //       console.log(
-            //         `⚠️  Không thể đóng tab ${j}: ${closeError.message}`
-            //       );
-            //     }
-            //   }
-
-            //   console.log(`✅ Đã đóng ${pages.length - 1} tab cũ`);
-
-            //   // Đợi một chút sau khi đóng tab (giống người dùng thật)
-            //   const cleanupDelay = 1500 + Math.random() * 2000; // 1.5-3.5s
-            //   console.log(
-            //     `⏳ Đợi sau khi đóng tab (${Math.round(cleanupDelay)}ms)...`
-            //   );
-            //   await this.page.waitForTimeout(cleanupDelay);
-
-            //   // Quay về trang chính eBay để chuẩn bị tìm kiếm từ khóa tiếp theo
-            //   console.log("🏠 Quay về trang chính eBay...");
-            //   try {
-            //     await this.page.goto("https://sellercentral.amazon.com/home", {
-            //       waitUntil: "networkidle2",
-            //       timeout: 30000,
-            //     });
-            //     console.log("✅ Đã quay về trang chính eBay");
-
-            //     // Đợi trang tải hoàn toàn
-            //     await this.page.waitForTimeout(1500 + Math.random() * 1000); // 1.5-2.5s
-            //   } catch (homeError) {
-            //     console.log(
-            //       "⚠️  Lỗi khi quay về trang chính:",
-            //       homeError.message
-            //     );
-            //   }
-
-            //   // Đợi trước khi tìm kiếm từ khóa tiếp theo (giống người dùng nghỉ ngơi)
-            //   const keywordDelay = 3000 + Math.random() * 4000; // 3-7s
-            //   console.log(
-            //     `⏳ Nghỉ ngơi trước khi tìm từ khóa tiếp theo (${Math.round(
-            //       keywordDelay
-            //     )}ms)...`
-            //   );
-            //   await this.page.waitForTimeout(keywordDelay);
-            // }
-          } catch (searchError) {
-            console.error(
-              `❌ [${i + 1}/${
-                keywords.length
-              }] Lỗi khi tìm kiếm từ khóa "${currentKeyword}":`,
-              searchError.message
-            );
-            console.error("📋 Chi tiết lỗi:", searchError.stack);
-
-            // Đóng tất cả tab ngay cả khi có lỗi
-            if (i < keywords.length - 1) {
-              console.log("🗂️  Đóng tất cả tab do lỗi...");
-              try {
-                const pages = await this.browser.pages();
-                for (let j = 1; j < pages.length; j++) {
-                  try {
-                    await pages[j].close();
-                  } catch (closeError) {
-                    // Bỏ qua lỗi đóng tab
-                  }
-                }
-
-                // Quay về trang chính eBay
-                await this.page.goto("https://sellercentral.amazon.com/home", {
-                  waitUntil: "networkidle2",
-                });
-                console.log("✅ Đã clean up và quay về trang chính");
-              } catch (cleanupError) {
-                console.log("⚠️  Lỗi khi clean up:", cleanupError.message);
-              }
-            }
-
-            console.log(
-              `🔄 [${i + 1}/${
-                keywords.length
-              }] Tiếp tục với từ khóa tiếp theo...`
-            );
-            // Đảm bảo tiếp tục với từ khóa tiếp theo
-            continue;
-          }
-        }
-
-        console.log(`\n🎉 Hoàn thành tất cả ${keywords.length} từ khóa!`);
-        console.log(`📊 Tổng cộng tìm thấy ${allProducts.length} sản phẩm`);
-
-        // Đóng tất cả tab sau khi hoàn thành
-        console.log("🗂️  Đóng tất cả tab sau khi hoàn thành...");
-        const finalPages = await this.browser.pages();
-
-        // Giữ lại tab đầu tiên (tab chính) và đóng các tab khác
-        for (let j = 1; j < finalPages.length; j++) {
-          try {
-            await finalPages[j].close();
-            console.log(`🗑️  Đã đóng tab ${j}`);
-          } catch (closeError) {
-            console.log(`⚠️  Không thể đóng tab ${j}: ${closeError.message}`);
-          }
-        }
-
-        console.log(`✅ Đã đóng ${finalPages.length - 1} tab cuối cùng`);
-        // this.displayResults(allProducts);
-
-        // Quay về màn hình config để nhập từ khóa mới
-        console.log("\n🔄 Quay về màn hình config để nhập từ khóa mới...");
-
-        // Reset thứ tự random keywords để lần tìm kiếm tiếp theo có thứ tự khác
-        this.shuffledKeywords = null;
-        console.log(
-          "🎲 Đã reset thứ tự random keywords cho lần tìm kiếm tiếp theo"
-        );
+      // Giữ nguyên trình duyệt: không đóng tab, chỉ làm mới màn hình cấu hình
+      try {
+        const configUrl = `http://127.0.0.2:${this.serverPort}`;
+        await this.page.goto(configUrl, { waitUntil: "networkidle2" });
+        console.log("✅ Đã làm mới màn hình cấu hình");
 
         try {
-          const configUrl = `http://127.0.0.2:${this.serverPort}`;
-          await this.page.goto(configUrl, { waitUntil: "networkidle2" });
-          console.log("✅ Đã quay về màn hình config!");
-          console.log('💡 Vui lòng nhập từ khóa mới và bấm "Bắt đầu tìm kiếm"');
-        } catch (configError) {
-          console.log(
-            "⚠️  Lỗi khi quay về màn hình config:",
-            configError.message
-          );
+          await this.runningTool();
+        } catch (runningError) {
+          console.log("⚠️  Lỗi khi chạy tool:", runningError.message);
         }
-      } else {
-        console.log("⚠️  Không có từ khóa để tìm kiếm!");
+      } catch (configError) {
+        console.log("⚠️  Không thể làm mới màn hình cấu hình:", configError.message);
       }
+
+      console.log("✅ Chu kỳ hoàn thành");
     } catch (error) {
-      console.error("❌ Lỗi khi thực hiện tìm kiếm:", error.message);
-      throw error;
+      console.error("❌ Lỗi khi chạy chu kỳ:", error.message);
     }
   }
 
@@ -1740,9 +1140,7 @@ class EbaySearchTool {
 
       console.log("\n✅ Hệ thống đã sẵn sàng!");
       console.log("📋 Giao diện cấu hình đã được mở trong Chrome");
-      console.log(
-        '💡 Vui lòng cấu hình các tham số và nhấn nút "Bắt đầu tìm kiếm"'
-      );
+      console.log('💡 Vui lòng thiết lập "Thời gian lặp (giây)" và nhấn "Bật chế độ lặp"');
       console.log("🖥️  Tool sẽ đợi bạn thao tác từ giao diện web...");
 
       // 4. Giữ chương trình chạy và đợi user interaction từ web interface

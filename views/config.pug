@@ -3,196 +3,26 @@ html
   head
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1.0")
-    title Cấu hình eBay Search Tool
+    title Cấu hình lặp thao tác
     script(src="https://cdn.tailwindcss.com")
-    script.
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              primary: '#3b82f6',
-              secondary: '#64748b',
-              success: '#10b981',
-              warning: '#f59e0b',
-              danger: '#ef4444'
-            }
-          }
-        }
-      }
   body.bg-gradient-to-br.from-blue-50.to-indigo-100.min-h-screen.py-8.px-4
-    .max-w-4xl.mx-auto
+    .max-w-xl.mx-auto
       .text-center.mb-8
-        h1.text-4xl.font-bold.text-gray-800.mb-2 ⚙️ Cấu hình tool Amazon
-        p.text-gray-600 Thiết lập các tham số để tối ưu hóa quá trình tạo sản phẩm 
-
-      .bg-white.rounded-2xl.shadow-xl.overflow-hidden.mb-6
-        .bg-gradient-to-r.from-purple-600.to-pink-600.px-6.py-4
-          h2.text-xl.font-semibold.text-white 🎯 Thông tin Config Duy nhất
-        
-        .p-6
-          .grid.grid-cols-1.gap-4(class="md:grid-cols-3")
-            .bg-gradient-to-br.from-blue-50.to-blue-100.p-4.rounded-lg.border.border-blue-200
-              .flex.items-center.mb-2
-                span.bg-blue-500.text-white.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold 🆔
-                h3.font-semibold.text-blue-800 Config ID
-              p#configId.text-sm.text-blue-600.font-mono.break-all Đang tạo...
-            
-            .bg-gradient-to-br.from-green-50.to-green-100.p-4.rounded-lg.border.border-green-200
-              .flex.items-center.mb-2
-                span.bg-green-500.text-white.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold ⏰
-                h3.font-semibold.text-green-800 Timestamp
-              p#configTimestamp.text-sm.text-green-600 Đang tạo...
-            
-            .bg-gradient-to-br.from-orange-50.to-orange-100.p-4.rounded-lg.border.border-orange-200
-              .flex.items-center.mb-2
-                span.bg-orange-500.text-white.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold 🌱
-                h3.font-semibold.text-orange-800 Seed
-              p#configSeed.text-sm.text-orange-600.font-mono Đang tạo...
-          
-          .mt-4.p-4.bg-gradient-to-r.from-indigo-50.to-purple-50.rounded-lg.border.border-indigo-200
-            .flex.items-center.mb-2
-              span.bg-indigo-500.text-white.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold 📊
-              h3.font-semibold.text-indigo-800 Trạng thái Uniqueness
-            p#uniquenessStatus.text-sm.text-indigo-600 ✅ Mỗi từ khóa sẽ có config hoàn toàn duy nhất, không trùng lặp với bất kỳ config nào khác
+        h1.text-3xl.font-bold.text-gray-800.mb-2 ⏱️ Thiết lập thời gian lặp
+        p.text-gray-600 Tool sẽ thao tác 1 lần mỗi khoảng thời gian đã nhập.
 
       .bg-white.rounded-2xl.shadow-xl.overflow-hidden
-        .bg-gradient-to-r.from-blue-600.to-indigo-600.px-6.py-4
-          h2.text-xl.font-semibold.text-white 📋 Thông tin cấu hình
-        
-        form#configForm.p-6
-          .mb-8
-            h3.text-lg.font-semibold.text-gray-800.mb-4.flex.items-center
-              span.bg-blue-100.text-blue-600.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold 1
-              | Từ khóa tìm kiếm
-            .space-y-4
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="keyword") Sản phẩm *
-                textarea#keyword.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="text" rows="10" name="keyword" placeholder="Nhập sản phẩm, cách nhau bằng dấu phẩy (vd: omega,iphone,samsung)" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-                p.text-xs.text-gray-500.mt-1 Sử dụng dấu phẩy để phân tách nhiều từ khóa
-              div.mt-4
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="excelFile") Hoặc nạp từ file Excel (.xlsx, .xls)
-                input#excelFile.w-full.px-4.py-2.border.border-gray-300.rounded-lg(type="file" accept=".xlsx,.xls")
-                button#uploadExcel(type="button" class="mt-2 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700") Nạp từ Excel
-                p.text-xs.text-gray-500.mt-1 Lấy dữ liệu từ cột "name" (nếu có), nếu không sẽ dùng cột đầu tiên.
+        .bg-gradient-to-r.from-green-600.to-teal-600.px-6.py-4
+          h2.text-xl.font-semibold.text-white 🛠️ Cấu hình đơn giản
 
-          .mb-8.hidden
-            h3.text-lg.font-semibold.text-gray-800.mb-4.flex.items-center
-              span.bg-green-100.text-green-600.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold 2
-              | Thời gian chờ
-            .grid.grid-cols-1.gap-4(class="md:grid-cols-2")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="searchWaitMin") Thời gian chờ tìm kiếm tối thiểu (giây)
-                input#searchWaitMin.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="searchWaitMin" min="1" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="searchWaitMax") Thời gian chờ tìm kiếm tối đa (giây)
-                input#searchWaitMax.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="searchWaitMax" min="1" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="detailWaitMin") Thời gian chờ chi tiết tối thiểu (giây)
-                input#detailWaitMin.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="detailWaitMin" min="1" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="detailWaitMax") Thời gian chờ chi tiết tối đa (giây)
-                input#detailWaitMax.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="detailWaitMax" min="1" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
+        .p-6
+          form#configForm.space-y-6
+            div
+              label.block.text-sm.font-medium.text-gray-700.mb-2(for="intervalSeconds") Thời gian lặp (giây)
+              input#intervalSeconds.w-full.px-4.py-3.border.border-gray-300.rounded-lg(type="number" name="intervalSeconds" min="0" placeholder="0" value="1")
+              p.text-xs.text-gray-500.mt-1 Nhập >= 0 giây (0 = siêu tốc, lặp ngay không chờ).
 
-          .mb-8.hidden
-            h3.text-lg.font-semibold.text-gray-800.mb-4.flex.items-center
-              span.bg-purple-100.text-purple-600.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold 3
-              | Cấu hình sản phẩm
-            .grid.grid-cols-1.gap-4(class="md:grid-cols-2")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="productCountMin") Số sản phẩm tối thiểu
-                input#productCountMin.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="productCountMin" min="1" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="productCountMax") Số sản phẩm tối đa
-                input#productCountMax.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="productCountMax" min="1" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="watchlistChance") Tỷ lệ thêm vào watchlist (%)
-                input#watchlistChance.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="watchlistChance" min="0" max="10000000" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="saveSellerChance") Tỷ lệ lưu seller (%)
-                input#saveSellerChance.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="saveSellerChance" min="0" max="10000000" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="contactSellerChance") Tỷ lệ bấm contact seller (%)
-                input#contactSellerChance.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="contactSellerChance" min="0" max="10000000" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="policyChance") Tỷ lệ mở tab chính sách (%)
-                input#policyChance.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="policyChance" min="0" max="100" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-              div
-                label.block.text-sm.font-medium.text-gray-700.mb-2(for="imageClickCount") Số lượng hình ảnh click
-                input#imageClickCount.w-full.px-4.py-3.border.border-gray-300.rounded-lg.transition-all.duration-200(type="number" name="imageClickCount" min="1" max="10000000" placeholder="3" class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-                p.text-xs.text-gray-500.mt-1 Số lượng hình ảnh sản phẩm sẽ được click (1-10)
-
-          .mb-8.hidden
-            h3.text-lg.font-semibold.text-gray-800.mb-4.flex.items-center
-              span.bg-yellow-100.text-yellow-600.rounded-full.w-8.h-8.flex.items-center.justify-center.mr-3.text-sm.font-bold 4
-              | Cấu hình nâng cao
-            .space-y-4
-              .bg-gradient-to-r.from-yellow-50.to-orange-50.p-4.rounded-lg.border.border-yellow-200
-                .flex.items-center.justify-between.mb-3
-                  .flex.items-center
-                    span.bg-yellow-500.text-white.rounded-full.w-6.h-6.flex.items-center.justify-center.mr-2.text-xs.font-bold 📋
-                    label.text-sm.font-medium.text-gray-700(for="enablePolicyReading") Bật chức năng đọc chính sách
-                  .relative
-                    input#enablePolicyReading.sr-only(type="checkbox" name="enablePolicyReading" checked)
-                    .toggle-bg.bg-green-500.border-2.border-green-500.w-11.h-6.rounded-full.cursor-pointer.transition-colors.duration-200
-                    .toggle-dot.absolute.left-1.top-1.bg-white.w-4.h-4.rounded-full.transition-transform.duration-200.translate-x-5
-            
-              // Toggle bật/tắt Contact Seller
-              .bg-gradient-to-r.from-green-50.to-teal-50.p-4.rounded-lg.border.border-green-200
-                .flex.items-center.justify-between.mb-3
-                  .flex.items-center
-                    span.bg-green-500.text-white.rounded-full.w-6.h-6.flex.items-center.justify-center.mr-2.text-xs.font-bold 📧
-                    label.text-sm.font-medium.text-gray-700(for="enableContactSeller") Bật Contact Seller
-                  .relative
-                    input#enableContactSeller.sr-only(type="checkbox" name="enableContactSeller" checked)
-                    #contactToggleBg.toggle-bg.bg-green-500.border-2.border-green-500.w-11.h-6.rounded-full.cursor-pointer.transition-colors.duration-200
-                    #contactToggleDot.toggle-dot.absolute.left-1.top-1.bg-white.w-4.h-4.rounded-full.transition-transform.duration-200.translate-x-5
-
-              // Toggle sử dụng profile mặc định
-              .bg-gradient-to-r.from-blue-50.to-cyan-50.p-4.rounded-lg.border.border-blue-200
-                .flex.items-center.justify-between.mb-3
-                  .flex.items-center
-                    span.bg-blue-500.text-white.rounded-full.w-6.h-6.flex.items-center.justify-center.mr-2.text-xs.font-bold 👤
-                    label.text-sm.font-medium.text-gray-700(for="useDefaultProfile") Sử dụng profile mặc định (có tài khoản đăng nhập sẵn)
-                  .relative
-                    input#useDefaultProfile.sr-only(type="checkbox" name="useDefaultProfile" checked)
-                    #profileToggleBg.toggle-bg.bg-green-500.border-2.border-green-500.w-11.h-6.rounded-full.cursor-pointer.transition-colors.duration-200
-                    #profileToggleDot.toggle-dot.absolute.left-1.top-1.bg-white.w-4.h-4.rounded-full.transition-transform.duration-200.translate-x-5
-                p.text-xs.text-gray-600.mt-2 
-                  strong Bật: 
-                  | Chrome sẽ mở với profile mặc định (có thể truy cập tài khoản eBay đã đăng nhập)
-                  br
-                  strong Tắt: 
-                  | Chrome sẽ mở với profile tạm thời (không có dữ liệu lưu sẵn)
-
-
-              #policyMessagesSection.bg-gradient-to-r.from-blue-50.to-indigo-50.p-4.rounded-lg.border.border-blue-200.mt-4
-                .flex.items-center.mb-3
-                  span.bg-blue-500.text-white.rounded-full.w-6.h-6.flex.items-center.justify-center.mr-2.text-xs.font-bold 💬
-                  h4.text-sm.font-medium.text-gray-700 Tin nhắn Contact Seller có sẵn
-                
-                p.text-xs.text-gray-600.mb-3 
-                  strong Luôn có thể sử dụng bất kể toggle "Đọc chính sách" ở trên. 
-                  | Chọn tin nhắn có sẵn để gửi cho seller.
-                
-                .space-y-3
-                  div#messagesList.grid.grid-cols-1.gap-2(class="md:grid-cols-2")
-                    // Tin nhắn sẽ được load động từ message.js
-
-              .bg-gradient-to-r.from-purple-50.to-pink-50.p-4.rounded-lg.border.border-purple-200.mt-4
-                .flex.items-center.mb-3
-                  span.bg-purple-500.text-white.rounded-full.w-6.h-6.flex.items-center.justify-center.mr-2.text-xs.font-bold ✏️
-                  h4.text-sm.font-medium.text-gray-700 Câu hỏi tùy chỉnh
-                
-                div
-                  label.block.text-sm.font-medium.text-gray-700.mb-2(for="customQuestions") Câu hỏi tùy chỉnh
-                  textarea#customQuestions.w-full.px-3.py-2.border.border-gray-300.rounded-lg.text-sm.transition-all.duration-200(name="customQuestions" rows="3" placeholder="Nhập câu hỏi tùy chỉnh, ngăn cách bởi dấu phẩy hoặc xuống dòng..." class="focus:ring-2 focus:ring-blue-500 focus:border-transparent")
-                  p.text-xs.text-gray-500.mt-1 Có thể nhập nhiều câu hỏi, ngăn cách bởi dấu phẩy (,) hoặc xuống dòng. Phần này hoạt động độc lập với chức năng đọc chính sách.
-              
-
-
-          .flex.flex-col.gap-4.pt-6.border-t.border-gray-200(class="sm:flex-row")
-            button#startBtn.flex-1.bg-green-600.text-white.font-semibold.py-3.px-6.rounded-lg.transition-colors.duration-200.flex.items-center.justify-center(type="button" class="hover:bg-green-700")
-              | 🚀 Khởi chạy
+            button#startBtn.w-full.bg-green-600.text-white.font-semibold.py-3.px-6.rounded-lg(type="submit") 🚀 Bắt đầu
 
         .bg-gray-50.px-6.py-4.border-t.border-gray-200
           .flex.items-center.justify-center
@@ -205,278 +35,46 @@ html
       const statusBar = document.getElementById('statusBar');
 
       function updateStatus(message, type = 'info') {
-        const statusBar = document.getElementById('statusBar');
         const statusDot = statusBar.previousElementSibling;
-        
         statusBar.textContent = message;
-        
         statusDot.className = 'w-3 h-3 rounded-full animate-pulse';
-        switch(type) {
-          case 'success':
-            statusDot.classList.add('bg-green-500');
-            break;
-          case 'error':
-            statusDot.classList.add('bg-red-500');
-            break;
-          case 'loading':
-            statusDot.classList.add('bg-blue-500');
-            break;
-          default:
-            statusDot.classList.add('bg-gray-400');
-        }
-      }
-
-      async function loadMessages() {
-        try {
-          const response = await fetch('/messages');
-          const data = await response.json();
-          const messagesList = document.getElementById('messagesList');
-          
-          messagesList.innerHTML = '';
-          
-          // Lấy danh sách tin nhắn đã chọn từ config
-          const savedQuestions = window.savedContactQuestions || [];
-          
-          data.messages.forEach((message, index) => {
-            const div = document.createElement('div');
-            div.className = 'flex items-center space-x-2';
-            
-            // Mặc định chọn tất cả nếu chưa có config, hoặc kiểm tra từ config đã lưu
-            const isChecked = savedQuestions.length === 0 ? true : savedQuestions.includes(message);
-            
-            div.innerHTML = `
-              <input type="checkbox" id="message_${index}" name="selectedMessages" value="${message}" 
-                     class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" ${isChecked ? 'checked' : ''}>
-              <label for="message_${index}" class="text-sm text-gray-700 cursor-pointer flex-1">${message}</label>
-            `;
-            messagesList.appendChild(div);
-          });
-          
-          // Xử lý custom questions
-          if (savedQuestions.length > 0) {
-            const customQuestions = savedQuestions.filter(q => !data.messages.includes(q));
-            if (customQuestions.length > 0) {
-              document.getElementById('customQuestions').value = customQuestions.join('\n');
-            }
-          }
-        } catch (error) {
-          console.error('Lỗi khi load messages:', error);
-          updateStatus('Lỗi khi tải danh sách tin nhắn', 'error');
-        }
-      }
-
-      function updateToggleUI() {
-        const policyToggle = document.getElementById('enablePolicyReading');
-        const toggleBg = document.querySelector('.toggle-bg');
-        const toggleDot = document.querySelector('.toggle-dot');
-        
-        if (policyToggle.checked) {
-          toggleBg.classList.remove('bg-gray-200');
-          toggleBg.classList.add('bg-green-500');
-          toggleDot.classList.add('translate-x-5');
-        } else {
-          toggleBg.classList.remove('bg-green-500');
-          toggleBg.classList.add('bg-gray-200');
-          toggleDot.classList.remove('translate-x-5');
-        }
-      }
-
-      function updateContactToggleUI() {
-        const contactToggle = document.getElementById('enableContactSeller');
-        const toggleBg = document.getElementById('contactToggleBg');
-        const toggleDot = document.getElementById('contactToggleDot');
-
-        if (!toggleBg || !toggleDot) return;
-
-        if (contactToggle.checked) {
-          toggleBg.classList.remove('bg-gray-200');
-          toggleBg.classList.add('bg-green-500');
-          toggleDot.classList.add('translate-x-5');
-        } else {
-          toggleBg.classList.remove('bg-green-500');
-          toggleBg.classList.add('bg-gray-200');
-          toggleDot.classList.remove('translate-x-5');
-        }
-      }
-
-      function updateProfileToggleUI() {
-        const profileToggle = document.getElementById('useDefaultProfile');
-        const toggleBg = document.getElementById('profileToggleBg');
-        const toggleDot = document.getElementById('profileToggleDot');
-
-        if (!toggleBg || !toggleDot) return;
-
-        if (profileToggle.checked) {
-          toggleBg.classList.remove('bg-gray-200');
-          toggleBg.classList.add('bg-green-500');
-          toggleDot.classList.add('translate-x-5');
-        } else {
-          toggleBg.classList.remove('bg-green-500');
-          toggleBg.classList.add('bg-gray-200');
-          toggleDot.classList.remove('translate-x-5');
-        }
+        if (type === 'success') statusDot.classList.add('bg-green-500');
+        if (type === 'error') statusDot.classList.add('bg-red-500');
       }
 
       async function loadConfig() {
         try {
-          updateStatus('Đang tải cấu hình...', 'loading');
-          const response = await fetch('/config');
-          const config = await response.json();
-          
-          Object.keys(config).forEach(key => {
-            if (key === 'contactQuestions') {
-              // Xử lý contact questions - sẽ được xử lý sau khi load messages
-              window.savedContactQuestions = config[key] || [];
-            } else {
-              const element = document.getElementById(key);
-              if (element) {
-                if (element.type === 'checkbox') {
-                  element.checked = config[key];
-                } else {
-                  element.value = config[key];
-                }
-              }
-            }
-          });
-          
-          // Cập nhật UI toggle sau khi load config
-          updateToggleUI();
-          updateContactToggleUI();
-          updateProfileToggleUI();
-          
-          updateStatus('Đã tải cấu hình thành công', 'success');
-        } catch (error) {
-          updateStatus('Lỗi khi tải cấu hình: ' + error.message, 'error');
+          const res = await fetch('/config');
+          const config = await res.json();
+          if (typeof config.intervalSeconds === 'number') {
+            document.getElementById('intervalSeconds').value = config.intervalSeconds;
+          }
+          updateStatus('Đã tải cấu hình', 'success');
+        } catch (e) {
+          updateStatus('Lỗi tải cấu hình', 'error');
         }
       }
 
       configForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        
-        updateStatus('Đang lưu cấu hình...', 'loading');
-        
-        const formData = new FormData(configForm);
-        const config = {};
-        
-        // Xử lý contact questions riêng biệt
-        const contactQuestions = [];
-        
-        // Lấy tin nhắn được chọn từ message.js
-        const messageCheckboxes = document.querySelectorAll('input[name="selectedMessages"]:checked');
-        messageCheckboxes.forEach(checkbox => {
-          contactQuestions.push(checkbox.value);
-        });
-        
-        // Lấy custom questions từ textarea
-        const customQuestions = document.getElementById('customQuestions').value.trim();
-        if (customQuestions) {
-          // Hỗ trợ cả dấu phẩy và xuống dòng
-          const customArray = customQuestions
-            .split(/[,\n]/) // Tách bằng dấu phẩy hoặc xuống dòng
-            .map(q => q.trim()) // Loại bỏ khoảng trắng
-            .filter(q => q); // Loại bỏ chuỗi rỗng
-          contactQuestions.push(...customArray);
-        }
-        
-        config.contactQuestions = contactQuestions;
-        
-        for (let [key, value] of formData.entries()) {
-          if (key === 'contactQuestions') continue; // Đã xử lý ở trên
-          
-          const element = document.getElementById(key);
-          if (element && element.type === 'checkbox') {
-            config[key] = element.checked;
-          } else if (element && element.type === 'number') {
-            config[key] = parseInt(value) || 0;
-          } else {
-            config[key] = value;
-          }
-        }
-        
-        try {
-          const response = await fetch('/config', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(config)
-          });
-          
-          if (response.ok) {
-            updateStatus('Đã lưu cấu hình thành công!', 'success');
-          } else {
-            updateStatus('Lỗi khi lưu cấu hình', 'error');
-          }
-        } catch (error) {
-          updateStatus('Lỗi kết nối: ' + error.message, 'error');
-        }
-      });
-
-      startBtn.addEventListener('click', async () => {
-        updateStatus('Đang lưu cấu hình và khởi động tool...', 'loading');
-        
-        const formData = new FormData(configForm);
-        const config = {};
-        
-        // Xử lý contact questions riêng biệt
-        const contactQuestions = [];
-        
-        // Lấy tin nhắn được chọn từ message.js
-        const messageCheckboxes = document.querySelectorAll('input[name="selectedMessages"]:checked');
-        messageCheckboxes.forEach(checkbox => {
-          contactQuestions.push(checkbox.value);
-        });
-        
-        // Lấy custom questions từ textarea
-        const customQuestions = document.getElementById('customQuestions').value.trim();
-        if (customQuestions) {
-          // Hỗ trợ cả dấu phẩy và xuống dòng
-          const customArray = customQuestions
-            .split(/[,\n]/) // Tách bằng dấu phẩy hoặc xuống dòng
-            .map(q => q.trim()) // Loại bỏ khoảng trắng
-            .filter(q => q); // Loại bỏ chuỗi rỗng
-          contactQuestions.push(...customArray);
-        }
-        
-        config.contactQuestions = contactQuestions;
-        
-        for (let [key, value] of formData.entries()) {
-          if (key === 'contactQuestions') continue; // Đã xử lý ở trên
-          
-          const element = document.getElementById(key);
-          if (element && element.type === 'checkbox') {
-            config[key] = element.checked;
-          } else if (element && element.type === 'number') {
-            config[key] = parseInt(value) || 0;
-          } else {
-            config[key] = value;
-          }
-        }
-        
-        if (!config.keyword || config.keyword.trim() === '') {
-          updateStatus('Vui lòng nhập từ khóa tìm kiếm!', 'error');
+        const intervalSeconds = parseInt(document.getElementById('intervalSeconds').value, 10);
+        if (Number.isNaN(intervalSeconds) || intervalSeconds < 0) {
+          updateStatus('Vui lòng nhập thời gian lặp hợp lệ (>=0 giây, 0 = siêu tốc)', 'error');
           return;
         }
-        
         try {
           await fetch('/config', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(config)
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ intervalSeconds })
           });
-          
-          const response = await fetch('/start-tool', {
-            method: 'POST'
-          });
-          
+          const response = await fetch('/start-tool', { method: 'POST' });
           if (response.ok) {
-            updateStatus('Tool đã được khởi động!', 'success');
+            updateStatus('Đã khởi động chế độ lặp', 'success');
             startBtn.disabled = true;
-            startBtn.textContent = '⏳ Đang chạy...';
+            startBtn.textContent = '⏳ Đang chạy lặp...';
           } else {
-            updateStatus('Lỗi khi khởi động tool', 'error');
+            updateStatus('Lỗi khi khởi động', 'error');
           }
         } catch (error) {
           updateStatus('Lỗi kết nối: ' + error.message, 'error');
@@ -487,159 +85,14 @@ html
         try {
           const response = await fetch('/status');
           const status = await response.json();
-          
-          if (status.running) {
-            updateStatus('Tool đang chạy...', 'loading');
+          if (status.isRunning) {
+            updateStatus('Tool đang thực thi chu kỳ...', 'success');
             startBtn.disabled = true;
-            startBtn.textContent = '⏳ Đang chạy...';
+            startBtn.textContent = '⏳ Đang chạy lặp...';
           } else {
-            if (startBtn.disabled) {
-              updateStatus('Tool đã hoàn thành', 'success');
-              startBtn.disabled = false;
-              startBtn.textContent = '🚀 Bắt đầu tìm kiếm';
-            }
+            updateStatus('Chờ đến chu kỳ kế tiếp...', 'info');
           }
-        } catch (error) {
-          // Ignore errors
-        }
+        } catch (error) {}
       }, 2000);
 
-      document.addEventListener('DOMContentLoaded', () => {
-        const inputs = document.querySelectorAll('input');
-        inputs.forEach(input => {
-          input.classList.add('transition-all', 'duration-200');
-          
-          input.addEventListener('focus', () => {
-            input.classList.add('ring-2', 'ring-blue-500', 'border-transparent');
-          });
-          
-          input.addEventListener('blur', () => {
-            input.classList.remove('ring-2', 'ring-blue-500', 'border-transparent');
-          });
-        });
-
-        // Xử lý toggle button cho chức năng đọc chính sách
-        const policyToggle = document.getElementById('enablePolicyReading');
-        const toggleBg = document.querySelector('.toggle-bg');
-
-        toggleBg.addEventListener('click', () => {
-          policyToggle.checked = !policyToggle.checked;
-          updateToggleUI();
-        });
-
-        // Xử lý toggle button cho Contact Seller
-        const contactToggle = document.getElementById('enableContactSeller');
-        const contactToggleBg = document.getElementById('contactToggleBg');
-
-        if (contactToggleBg) {
-          contactToggleBg.addEventListener('click', () => {
-            contactToggle.checked = !contactToggle.checked;
-            updateContactToggleUI();
-          });
-        }
-
-        // Xử lý toggle button cho Profile
-        const profileToggle = document.getElementById('useDefaultProfile');
-        const profileToggleBg = document.getElementById('profileToggleBg');
-
-        if (profileToggleBg) {
-          profileToggleBg.addEventListener('click', () => {
-            profileToggle.checked = !profileToggle.checked;
-            updateProfileToggleUI();
-          });
-        }
-
-        policyToggle.addEventListener('change', updateToggleUI);
-        
-        // Khởi tạo trạng thái ban đầu
-        updateToggleUI();
-        updateContactToggleUI();
-        updateProfileToggleUI();
-      });
-
       loadConfig();
-      loadConfigInfo();
-      loadMessages();
-
-      // Upload Excel để nạp keyword
-      async function uploadKeywordsFromExcel() {
-        try {
-          const fileInput = document.getElementById('excelFile');
-          if (!fileInput.files || fileInput.files.length === 0) {
-            updateStatus('Vui lòng chọn file Excel', 'warning');
-            return;
-          }
-          updateStatus('Đang nạp từ Excel...', 'loading');
-          const fd = new FormData();
-          fd.append('excel', fileInput.files[0]);
-
-          const res = await fetch('/upload-keywords', {
-            method: 'POST',
-            body: fd
-          });
-          const data = await res.json();
-          if (!res.ok || !data.success) {
-            throw new Error(data.error || 'Không thể nạp từ Excel');
-          }
-          const keywords = data.keywords || [];
-          document.getElementById('keyword').value = keywords.join(',');
-          updateStatus(`Đã nạp ${keywords.length} từ khóa từ Excel`, 'success');
-        } catch (err) {
-          console.error('Upload Excel error:', err);
-          updateStatus('Lỗi khi nạp file Excel: ' + err.message, 'error');
-        }
-      }
-
-      document.getElementById('uploadExcel').addEventListener('click', uploadKeywordsFromExcel);
-
-      // Hàm tải thông tin config uniqueness
-      async function loadConfigInfo() {
-        try {
-          const response = await fetch('/config-info');
-          const configInfo = await response.json();
-          
-          if (configInfo) {
-            document.getElementById('configId').textContent = configInfo.configId || 'Chưa tạo';
-            document.getElementById('configTimestamp').textContent = configInfo.timestamp ? 
-              new Date(configInfo.timestamp).toLocaleString('vi-VN') : 'Chưa tạo';
-            document.getElementById('configSeed').textContent = configInfo.seed || 'Chưa tạo';
-            
-            // Cập nhật trạng thái uniqueness
-            const uniquenessEl = document.getElementById('uniquenessStatus');
-            if (configInfo.totalConfigs) {
-              uniquenessEl.innerHTML = `✅ Đã tạo ${configInfo.totalConfigs} config duy nhất. Mỗi từ khóa có config riêng biệt.`;
-            }
-          }
-        } catch (error) {
-          console.log('Không thể tải thông tin config:', error);
-        }
-      }
-
-      // Cập nhật thông tin config khi có từ khóa mới
-      document.getElementById('keyword').addEventListener('input', async (e) => {
-        const keyword = e.target.value.trim();
-        if (keyword) {
-          try {
-            const response = await fetch('/preview-config', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({ keyword: keyword })
-            });
-            
-            const previewConfig = await response.json();
-            if (previewConfig) {
-              document.getElementById('configId').textContent = previewConfig.configId || 'Sẽ tạo mới';
-              document.getElementById('configTimestamp').textContent = previewConfig.timestamp ? 
-                new Date(previewConfig.timestamp).toLocaleString('vi-VN') : 'Sẽ tạo mới';
-              document.getElementById('configSeed').textContent = previewConfig.seed || 'Sẽ tạo mới';
-            }
-          } catch (error) {
-            console.log('Không thể preview config:', error);
-          }
-        }
-      });
-
-      // Cập nhật thông tin config mỗi 5 giây
-      setInterval(loadConfigInfo, 5000);

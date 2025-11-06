@@ -6,7 +6,17 @@ const { spawn, exec } = require("child_process");
 const os = require("os");
 const fetch = require("node-fetch");
 const express = require("express");
-const { processProductTab, findInputByRegex, configProduct } = require("./productActions.js");
+const multer = require("multer");
+const XLSX = require("xlsx");
+const {
+  processProductTab,
+  findInputByRegex,
+  configProduct,
+  followStep2,
+} = require("./productActions.js");
+const { clickToAddProduct } = require("./actions/clickToAddProduct.js");
+const { searchProduct } = require("./actions/searchProduct.js");
+const { createaNewListing } = require("./actions/createaNewListing.js");
 class EbaySearchTool {
   constructor() {
     this.browser = null;
@@ -408,6 +418,9 @@ class EbaySearchTool {
       app.use(express.urlencoded({ extended: true }));
       app.use(express.static("."));
 
+      // Multer để nhận file Excel từ màn hình config
+      const upload = multer({ storage: multer.memoryStorage() });
+
       // Serve the configuration interface
       app.get("/", (req, res) => {
         try {
@@ -453,6 +466,100 @@ class EbaySearchTool {
               text: "Không thể tải cấu hình, sử dụng cấu hình mặc định",
             },
           });
+        }
+      });
+
+      // Upload file Excel để nạp danh sách keyword
+      app.post("/upload-keywords", upload.single("excel"), (req, res) => {
+        try {
+          if (!req.file || !req.file.buffer) {
+            return res
+              .status(400)
+              .json({ error: "Không nhận được file Excel" });
+          }
+
+          const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
+          const sheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+          if (!rows || rows.length === 0) {
+            return res.status(400).json({ error: "File Excel trống" });
+          }
+
+          // Xác định cột chứa keyword: ưu tiên cột có header 'name', sau đó lấy cột đầu tiên
+          const headers = rows[0].map((h) =>
+            String(h || "")
+              .trim()
+              .toLowerCase()
+          );
+          let nameColIndex = headers.indexOf("name");
+          if (nameColIndex === -1) nameColIndex = 0;
+
+          // Xác định cột brand/branch và images nếu có
+          const brandColIndex =
+            headers.indexOf("brand") !== -1
+              ? headers.indexOf("brand")
+              : headers.indexOf("brand");
+          const imagesColIndex = headers.indexOf("images");
+
+          const keywords = rows
+            .slice(1)
+            .map((r) =>
+              r[nameColIndex] !== undefined
+                ? String(r[nameColIndex]).trim()
+                : ""
+            )
+            .filter((v) => v && v.length > 0);
+
+          if (keywords.length === 0) {
+            return res
+              .status(400)
+              .json({
+                error: "Không tìm thấy dữ liệu từ cột 'name' hoặc cột đầu tiên",
+              });
+          }
+
+          // Lưu thứ tự đã random cho phiên nếu cần
+          this.shuffledKeywords = this.shuffleArray(keywords);
+
+          // Lưu map dữ liệu sản phẩm (brand, images) theo name để sử dụng khi tạo listing
+          // Dạng: { [nameLower]: { brand, images: [url,...] } }
+          const productMap = {};
+          rows.slice(1).forEach((r) => {
+            const rawName = r[nameColIndex];
+            if (rawName === undefined || rawName === null) return;
+            const name = String(rawName).trim();
+            if (!name) return;
+            let brand = null;
+            if (brandColIndex !== -1 && r[brandColIndex] !== undefined) {
+              brand = String(r[brandColIndex]).trim();
+            }
+            let images = [];
+            if (
+              imagesColIndex !== -1 &&
+              r[imagesColIndex] !== undefined &&
+              r[imagesColIndex] !== null
+            ) {
+              const rawImages = String(r[imagesColIndex]).trim();
+              if (rawImages) {
+                images = rawImages
+                  .split(/[,\n\r\t\s]+/)
+                  .map((s) => s.trim())
+                  .filter((s) => s.length > 0);
+              }
+            }
+            productMap[name.toLowerCase()] = { brand, images };
+          });
+
+          this.uploadedProductsMap = productMap; // Lưu vào instance để dùng trong search flow
+
+          return res.json({ success: true, keywords: this.shuffledKeywords });
+        } catch (err) {
+          console.error("❌ Lỗi nạp Excel:", err.message);
+          return res
+            .status(500)
+            .json({ error: "Lỗi xử lý file Excel: " + err.message });
         }
       });
 
@@ -1261,173 +1368,43 @@ class EbaySearchTool {
       await this.page.waitForTimeout(pageLoadDelay);
 
       // Click nút thêm sản phẩm
-      const addButton = await this.page.waitForSelector(
-        'a[href="/productsearch/ref=xx_catadd_favb_xx"]'
-      );
-      await addButton.click();
+      await clickToAddProduct(this.page);
 
-      // Đợi kết quả tải với thời gian chờ tự nhiên hơn
-      console.log("⏳ Đang tải trang...");
+      await this.page.waitForSelector("body", { timeout: 15000 });
 
-      // Thời gian đợi sau khi click search (1-3 giây)
-      const addProductWaitDelay = 1000 + Math.floor(Math.random() * 2000);
-      console.log(
-        `⏳ Đợi trang thêm sản phẩm load (${addProductWaitDelay}ms)...`
-      );
-      await this.page.waitForTimeout(addProductWaitDelay);
+      // Tìm input search và nhập text
+      await searchProduct(this.page, searchTerm);
 
-      // Thời gian nghỉ sau khi trang load (2-4 giây)
-      const addProductDelay = 2000 + Math.floor(Math.random() * 2000);
-      console.log(`⏳ Đợi trang ổn định (${addProductDelay}ms)...`);
-      await this.page.waitForTimeout(addProductDelay);
+      // Tạo mới listing
+      await createaNewListing(this.page);
 
-      console.log("hello");
-
-      // Tìm ô tìm kiếm và nhập từ khóa
-      // Selector mới cho ô input trong kat-predictive-input với unique-id="katal-id-0"
-      // Try multiple possible selectors for the search input
-
-      const inputHandle = await this.page.evaluateHandle(() => {
-        const re = /product title|description|keywords/i;
-        // Tìm tất cả thẻ input hoặc custom component có placeholder
-        const elements = Array.from(document.querySelectorAll("[placeholder]"));
-        return (
-          elements.find((el) =>
-            re.test(el.getAttribute("placeholder") || "")
-          ) || null
-        );
-      });
-
-      if (!inputHandle) {
-        throw new Error("Không tìm thấy input phù hợp");
-      }
-
-      const searchSelector = inputHandle.asElement();
-      await searchSelector.focus();
-      // Giả lập người thật gõ từng ký tự với tốc độ ngẫu nhiên
-      const humanDelay = () => 40 + Math.floor(Math.random() * 120); // 40-160ms
-      for (const char of searchTerm) {
-        await this.page.keyboard.type(char, { delay: humanDelay() });
-        // Thỉnh thoảng dừng như đang suy nghĩ
-        if (Math.random() < 0.08) {
-          await this.page.waitForTimeout(180 + Math.floor(Math.random() * 320)); // 180-500ms
-        }
-      }
-      console.log("✅ Đã nhập text thành công!");
-
-
-
-      // đợi khoảng 5 giây
-
-      await this.page.waitForTimeout(5000);
-
-      // Tìm button có text khớp regex “Search”
-      const buttonHandle = await this.page.evaluateHandle(() => {
-        const keyword = /search/i;
-        const allButtons = Array.from(
-          document.querySelectorAll(
-            "button, [role='button'], kat-button, amzn-button"
-          )
-        );
-        for (const btn of allButtons) {
-          const text = btn.innerText || btn.textContent || "";
-          if (keyword.test(text.trim())) {
-            return btn;
-          }
-          // Nếu là web component có shadow DOM
-          if (btn.shadowRoot) {
-            const innerText = btn.shadowRoot.textContent || "";
-            if (keyword.test(innerText.trim())) {
-              return btn.shadowRoot.querySelector("button") || btn;
+      // Chuẩn bị dữ liệu từ Excel (brand, images) theo tên sản phẩm đang xử lý
+      let productData = { brand: null, images: [] };
+      try {
+        const key = String(searchTerm || "")
+          .trim()
+          .toLowerCase();
+        if (key && this.uploadedProductsMap && this.uploadedProductsMap[key]) {
+          const row = this.uploadedProductsMap[key];
+          if (row && typeof row === "object") {
+            if (row.brand && String(row.brand).trim()) {
+              productData.brand = String(row.brand).trim();
+            }
+            if (Array.isArray(row.images)) {
+              productData.images = row.images;
             }
           }
         }
-        return null;
-      });
-
-      if (buttonHandle) {
-        const element = buttonHandle.asElement();
-        if (element) {
-          // Kiểm tra disabled
-          const isDisabled = await this.page.evaluate(
-            (el) => el.disabled,
-            element
-          );
-          if (isDisabled) {
-            console.warn("⚠️ Button Search đang bị disabled, không thể click.");
-          } else {
-            await element.scrollIntoViewIfNeeded();
-            await element.click();
-            console.log("✅ Clicked Search button!");
-          }
-        } else {
-          console.warn("❌ Không tìm thấy button hợp lệ.");
-        }
-      } else {
-        console.warn("❌ Không tìm thấy nút Search.");
-      }
-
-      // Đợi kết quả tải với thời gian chờ tự nhiên hơn
-      console.log("⏳ Đang tải trang...");
-
-      // Thời gian đợi sau khi click search (1-3 giây)
-      const searchWaitDelay = 1000 + Math.floor(Math.random() * 2000);
-      console.log(`⏳ Đợi trang thêm sản phẩm load (${searchWaitDelay}ms)...`);
-      await this.page.waitForTimeout(searchWaitDelay);
-
-      // Thời gian nghỉ sau khi trang load (2-4 giây)
-      const searchDelay = 2000 + Math.floor(Math.random() * 2000);
-      console.log(`⏳ Đợi trang ổn định (${searchDelay}ms)...`);
-      await this.page.waitForTimeout(searchDelay);
-
-      // Đợi toàn bộ <kat-link> xuất hiện
-      await this.page.waitForSelector("kat-link");
-
-      // Tìm phần tử có text “Create a new listing”
-      const linkHandle = await this.page.evaluateHandle(() => {
-        const regex = /create\s+a\s+new\s+listing/i;
-
-        // lấy tất cả kat-link và link role
-        const elements = Array.from(
-          document.querySelectorAll("kat-link, a, [role='link']")
+      } catch (e) {
+        console.log(
+          "⚠️ Không thể lấy dữ liệu brand/images từ Excel:",
+          e.message
         );
-
-        for (const el of elements) {
-          // kiểm tra text ngoài
-          const text = (el.innerText || el.textContent || "").trim();
-          if (regex.test(text)) return el;
-
-          // nếu có shadowRoot — kiểm tra text bên trong shadow DOM
-          if (el.shadowRoot) {
-            const innerText = el.shadowRoot.textContent || "";
-            if (regex.test(innerText.trim())) return el;
-          }
-        }
-        return null;
-      });
-
-      if (linkHandle) {
-        const element = linkHandle.asElement();
-        if (element) {
-          await element.scrollIntoViewIfNeeded();
-          await element.click();
-          console.log("✅ Clicked: Create a new listing");
-        } else {
-          console.log("❌ Không tìm thấy element hợp lệ");
-        }
-      } else {
-        console.log("❌ Không tìm thấy link 'Create a new listing'");
       }
 
+      await configProduct(this.page, productData);
 
-      // Thời gian đợi sau khi click create new listing (1-3 giây)
-      const createWaitDelay = 1000 + Math.floor(Math.random() * 2000);
-      console.log(`⏳ Đợi trang thêm sản phẩm load (${createWaitDelay}ms)...`);
-      await this.page.waitForTimeout(createWaitDelay);
-
-
-
-      await configProduct(this.page);
+      await followStep2(this.page, productData);
     } catch (error) {
       console.error("❌ Lỗi khi tìm kiếm:", error.message);
       console.error("📋 Chi tiết lỗi:", error.stack);
